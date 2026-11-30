@@ -27,10 +27,9 @@ import kotlinx.coroutines.launch
  * Both are fire-and-forget: a missing haptic must never cost a frame.
  *
  * `FlutterFragmentActivity` rather than `FlutterActivity`: the Health Connect
- * permission flow and Play Billing both use the AndroidX ActivityResult APIs,
- * which need a fragment host. Switching to plain `FlutterActivity` compiles and
- * then fails at the permission sheet, which is a miserable bug to chase on a
- * device.
+ * permission flow uses the AndroidX ActivityResult APIs, which need a fragment
+ * host. Switching to plain `FlutterActivity` compiles and then fails at the
+ * permission sheet, which is a miserable bug to chase on a device.
  */
 class MainActivity : FlutterFragmentActivity() {
 

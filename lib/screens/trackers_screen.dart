@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../config/pro_config.dart';
 import '../data/default_trackers.dart';
 import '../main.dart' show TrackTheme;
 import '../models/models.dart';
@@ -9,11 +8,9 @@ import '../state/app_state.dart';
 import '../util/format.dart';
 import '../widgets/glass.dart';
 import '../widgets/large_title_header.dart';
-import '../widgets/pro_gate.dart';
 import '../widgets/progress_ring.dart';
 import 'detail_screen.dart';
 import 'log_sheets.dart';
-import 'paywall_screen.dart';
 
 /// Tracker management: reorder, hide, show and add trackers.
 ///
@@ -40,9 +37,7 @@ class TrackersScreen extends StatelessWidget {
           // which left two titles and two back affordances on one screen.
           leading: const TrackBackButton(),
           title: 'Trackers',
-          subtitle: state.isPro
-              ? '${state.visibleTrackers.length} active · unlimited on Pro'
-              : '${state.visibleTrackers.length} of ${ProConfig.freeTrackerLimit} free · unlimited on Pro',
+          subtitle: '${state.visibleTrackers.length} active · every tracker included',
           trailing: GestureDetector(
             onTap: state.toggleEditing,
             child: Padding(
@@ -94,18 +89,7 @@ class TrackersScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              SectionLabel(
-                'Add more · one app, ten more habits',
-                trailing: state.isPro ? null : const ProChip(compact: true),
-              ),
-              if (!state.isPro) ...[
-                ProUsageMeter(
-                  used: state.visibleTrackers.length,
-                  limit: ProConfig.freeTrackerLimit,
-                  onUpgrade: () => showPaywall(context, trigger: PaywallTrigger.trackerLimit),
-                ),
-                const SizedBox(height: 12),
-              ],
+              const SectionLabel('Add more · one app, ten more habits'),
               GlassList(
                 children: [
                   for (final e in DefaultTrackers.addable)
@@ -117,17 +101,7 @@ class TrackersScreen extends StatelessWidget {
                       showChevron: false,
                       onTap: () {
                         final app = context.read<AppState>();
-                        // The free ceiling: adding beyond it is the single most
-                        // honest moment to ask, because the user is mid-action and
-                        // the value is concrete. AppState enforces it; a refusal is
-                        // the cue for the paywall.
-                        if (!app.toggleAdded(e.id)) {
-                          if (!state.added.contains(e.id) && !app.canAddTracker()) {
-                            app.analytics?.log('pro_gate_tapped', {'gate': 'tracker_limit', 'target': e.id});
-                            showPaywall(context, trigger: PaywallTrigger.trackerLimit);
-                          }
-                          return;
-                        }
+                        if (!app.toggleAdded(e.id)) return;
                         showTrackToast(
                           context,
                           state.added.contains(e.id) ? '${e.name} tracker added' : '${e.name} tracker removed',
@@ -142,18 +116,9 @@ class TrackersScreen extends StatelessWidget {
                                 color: TrackTheme.green,
                               ),
                             )
-                          : state.canAddTracker()
-                          ? Text(
+                          : const Text(
                               'Add',
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: TrackTheme.blue),
-                            )
-                          : const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.lock_outline_rounded, size: 14, color: ProPalette.goldDeep),
-                                SizedBox(width: 5),
-                                ProChip(compact: true),
-                              ],
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: TrackTheme.blue),
                             ),
                     ),
                 ],
@@ -254,10 +219,7 @@ class _TrackerRow extends StatelessWidget {
                   icon: Icons.visibility_off_outlined,
                   color: TrackTheme.red,
                   onTap: () {
-                    if (!state.toggleHidden(tracker.id)) {
-                      showPaywall(context, trigger: PaywallTrigger.trackerLimit);
-                      return;
-                    }
+                    state.toggleHidden(tracker.id);
                     // The button toggles, so the message has to follow what happened
                     // rather than what the icon suggests. "retired — history kept" over a
                     // tracker that had just been *shown again* was one of three words this
@@ -285,10 +247,7 @@ class _TrackerRow extends StatelessWidget {
             _MiniSwitch(
               value: !tracker.hidden,
               onTap: () {
-                if (!state.toggleHidden(tracker.id)) {
-                  showPaywall(context, trigger: PaywallTrigger.trackerLimit);
-                  return;
-                }
+                state.toggleHidden(tracker.id);
                 showTrackToast(
                   context,
                   tracker.hidden

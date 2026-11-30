@@ -10,20 +10,18 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_environment.dart';
-import '../config/pro_config.dart';
 import '../main.dart' show TrackTheme;
 import '../services/health_service.dart';
 import '../state/app_state.dart';
 import '../util/format.dart';
+import '../widgets/dialogs.dart';
 import '../widgets/glass.dart';
 import '../widgets/large_title_header.dart';
-import '../widgets/pro_gate.dart';
 import 'focus_history_screen.dart';
 import 'focus_profiles_screen.dart';
 import 'focus_setup_sheets.dart';
 import 'log_sheets.dart';
 import 'measurements_page.dart';
-import 'paywall_screen.dart';
 
 /// Settings: goal customisation, appearance, notifications, data ownership.
 /// Showing people their own accumulated data is the strongest retention cue in
@@ -192,30 +190,18 @@ class SettingsScreen extends StatelessWidget {
                     value: state.lockScreenDetails,
                     onChanged: state.setLockScreenDetails,
                   ),
-                  if (state.isPro) ...[
-                    _NotifyRow(
-                      title: 'Streak saver',
-                      subtitle: 'Only when a streak is about to break',
-                      value: state.notifyStreakSaver,
-                      onChanged: state.setNotifyStreakSaver,
-                    ),
-                    _NotifyRow(
-                      title: 'Weekly report',
-                      subtitle: 'Sunday recap with trends',
-                      value: state.notifyWeekly,
-                      onChanged: state.setNotifyWeekly,
-                    ),
-                  ] else
-                    ProLockedRow(
-                      title: 'Streak saver + weekly report',
-                      subtitle: 'Rescue a streak before it breaks · Pro',
-                      emoji: 'streak',
-                      accent: TrackTheme.orange,
-                      onTap: () {
-                        state.analytics?.log('pro_gate_tapped', {'gate': 'notifications'});
-                        showPaywall(context, trigger: PaywallTrigger.streakSave);
-                      },
-                    ),
+                  _NotifyRow(
+                    title: 'Streak saver',
+                    subtitle: 'Only when a streak is about to break',
+                    value: state.notifyStreakSaver,
+                    onChanged: state.setNotifyStreakSaver,
+                  ),
+                  _NotifyRow(
+                    title: 'Weekly report',
+                    subtitle: 'Sunday recap with trends',
+                    value: state.notifyWeekly,
+                    onChanged: state.setNotifyWeekly,
+                  ),
                   if (!state.notificationsAllowed)
                     GlassRow(
                       title: 'Notifications are off',
@@ -295,27 +281,15 @@ class SettingsScreen extends StatelessWidget {
                     onTap: () =>
                         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FocusHistoryScreen())),
                   ),
-                  if (state.canUseFocusProfiles || state.canUseFocusSchedules)
-                    GlassRow(
-                      title: 'Profiles & schedules',
-                      subtitle: 'Reusable rule sets, and reminders for deep focus',
-                      leading: const Icon(Icons.schedule_outlined, size: 18, color: TrackTheme.orange),
-                      accent: TrackTheme.purple,
-                      onTap: () => Navigator.of(
-                        context,
-                      ).push(MaterialPageRoute<void>(builder: (_) => const FocusProfilesScreen())),
-                    )
-                  else
-                    ProLockedRow(
-                      title: 'Profiles & schedules',
-                      subtitle: 'One-tap sessions, and deep focus at a time you choose. Every mode stays free.',
-                      emoji: 'settings',
-                      accent: TrackTheme.purple,
-                      onTap: () {
-                        state.analytics?.log('pro_gate_tapped', {'gate': 'focus_profiles'});
-                        showPaywall(context, trigger: PaywallTrigger.focusProfiles);
-                      },
-                    ),
+                  GlassRow(
+                    title: 'Profiles & schedules',
+                    subtitle: 'Reusable rule sets, and reminders for deep focus',
+                    leading: const Icon(Icons.schedule_outlined, size: 18, color: TrackTheme.orange),
+                    accent: TrackTheme.purple,
+                    onTap: () => Navigator.of(
+                      context,
+                    ).push(MaterialPageRoute<void>(builder: (_) => const FocusProfilesScreen())),
+                  ),
                 ],
               ),
               const SectionLabel('Data'),
@@ -334,20 +308,8 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     onTap: () => _showExport(context, state),
                   ),
-                  if (!state.canUseHealthSync)
-                    ProLockedRow(
-                      title: 'Health Connect sync',
-                      subtitle: 'Steps, sleep and weight filled in for you — Pro',
-                      emoji: 'health',
-                      accent: TrackTheme.green,
-                      onTap: () {
-                        state.analytics?.log('pro_gate_tapped', {'gate': 'health_sync'});
-                        showPaywall(context, trigger: PaywallTrigger.healthSync);
-                      },
-                    )
-                  else
-                    GlassRow(
-                      title: 'Health Connect',
+                  GlassRow(
+                    title: 'Health Connect',
                       // Four different answers, because they need four different actions:
                       // install it, grant it, ask again, or sync. Reporting all of them as
                       // "not connected" told the user nothing they could act on, and claiming
@@ -384,11 +346,6 @@ class SettingsScreen extends StatelessWidget {
                         final result = await state.syncHealth(askPermission: true);
                         if (!context.mounted) return;
                         switch (result) {
-                          case -2:
-                            // Pro feature, and said so instead of blaming a permission the
-                            // user may well have granted.
-                            showTrackToast(context, 'Health sync is part of Pro — nothing was read');
-                            unawaited(showPaywall(context, trigger: PaywallTrigger.healthSync));
                           case -1:
                             showTrackToast(context, 'Health Connect permission was not granted');
                           case 0:
@@ -561,27 +518,9 @@ class SettingsScreen extends StatelessWidget {
                   ],
                 ),
               ],
-              const SectionLabel('Premium'),
-              _ProSection(state: state),
               const SectionLabel('Help & support'),
               GlassList(
                 children: [
-                  GlassRow(
-                    title: 'Manage subscription',
-                    subtitle: state.isPro ? 'Cancel or change plan in Google Play' : 'Nothing to manage yet',
-                    leading: const Icon(Icons.credit_card_outlined, size: 18, color: TrackTheme.orange),
-                    onTap: () async {
-                      final url = state.billing?.manageUrl(packageName: state.packageName);
-                      state.analytics?.log('manage_opened');
-                      if (url != null) await launchManage(context, url);
-                    },
-                  ),
-                  GlassRow(
-                    title: 'Restore purchases',
-                    subtitle: 'Already subscribed on another install?',
-                    leading: const Icon(Icons.restore_rounded, size: 18, color: TrackTheme.orange),
-                    onTap: () => restoreFromSettings(context, state),
-                  ),
                   GlassRow(
                     title: 'Rate Track Pro',
                     subtitle: 'Helps other people find it',
@@ -669,316 +608,6 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// The account surface for Pro. Deliberately not a second paywall: it states the
-/// tier, the renewal reality and how to leave, in one place the Play Store can
-/// point reviewers at.
-/// "We have your purchase, Google has not confirmed it yet."
-///
-/// Deliberately not a paywall and not a success screen: it states what is true,
-/// keeps the free tier working, and gives the user the two actions that can
-/// actually change the outcome (retry, restore).
-class _ConfirmingCard extends StatefulWidget {
-  const _ConfirmingCard({required this.state});
-
-  final AppState state;
-
-  @override
-  State<_ConfirmingCard> createState() => _ConfirmingCardState();
-}
-
-class _ConfirmingCardState extends State<_ConfirmingCard> {
-  bool _checking = false;
-
-  Future<void> _check() async {
-    setState(() => _checking = true);
-    await widget.state.recheckPurchase();
-    if (mounted) setState(() => _checking = false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final state = widget.state;
-    final outcome = state.billing?.lastVerifyOutcome;
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
-      decoration: BoxDecoration(
-        color: TrackTheme.surface(dark),
-        borderRadius: BorderRadius.circular(TrackTheme.radiusCard),
-        boxShadow: TrackTheme.cardShadow(dark),
-        border: Border.all(color: ProPalette.gold.withValues(alpha: dark ? .3 : .45)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.schedule_outlined, size: 18, color: ProPalette.goldDeep),
-              const SizedBox(width: 8),
-              Text(
-                'Confirming with Google Play',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -.3,
-                  color: TrackTheme.label(dark),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            // Honest about the state of the world, and about what Pro needs.
-            outcome == 'unreachable'
-                ? 'We could not reach the verification service, so Pro has not been unlocked yet. '
-                      'Your purchase is safe in Google Play — nothing has been charged twice and nothing is lost. '
-                      'This will retry by itself when you have a connection.'
-                : 'Google Play has your purchase and we are waiting for it to settle. Pro unlocks the '
-                      'moment the payment clears — every tracker works on the free plan in the meantime.',
-            style: TextStyle(fontSize: 12.5, height: 1.4, fontWeight: FontWeight.w500, color: TrackTheme.label2(dark)),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _ProOutlineButton(
-                  label: _checking ? 'Checking…' : 'Check again',
-                  onTap: _checking ? () {} : _check,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _ProOutlineButton(label: 'Restore', onTap: () => restoreFromSettings(context, state)),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ProSection extends StatelessWidget {
-  const _ProSection({required this.state});
-
-  final AppState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final ent = state.entitlement;
-
-    // A purchase Play accepted but the backend has not confirmed yet. This state
-    // used to be invisible: the app granted Pro optimistically and printed
-    // "Confirming…" underneath. Pro is now withheld until verification lands, so
-    // the state needs to be something the user can see, understand and retry.
-    if (state.purchaseAwaitingVerification) {
-      return _ConfirmingCard(state: state);
-    }
-
-    if (!state.isPro) {
-      return Container(
-        padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
-        decoration: BoxDecoration(
-          color: ProPalette.surface,
-          borderRadius: BorderRadius.circular(TrackTheme.radiusCard),
-          border: Border.all(color: ProPalette.gold.withValues(alpha: .55), width: .5),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.auto_awesome_rounded, size: 18, color: ProPalette.gold),
-                const SizedBox(width: 8),
-                Text(
-                  'Pro',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -.3,
-                    color: TrackTheme.label(dark),
-                  ),
-                ),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(color: ProPalette.gold, borderRadius: BorderRadius.circular(7)),
-                  child: Text(
-                    state.visibleTrackers.length >= ProConfig.freeTrackerLimit
-                        ? 'LIMIT REACHED'
-                        : '${ProConfig.trialDays} DAYS FREE',
-                    style: const TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: .5,
-                      color: ProPalette.goldText,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Every tracker, your whole history, and the patterns that need both.',
-              style: TextStyle(
-                fontSize: 12.5,
-                height: 1.4,
-                fontWeight: FontWeight.w500,
-                color: TrackTheme.label2(dark),
-              ),
-            ),
-            const SizedBox(height: 13),
-            Row(
-              children: [
-                Expanded(
-                  // ProCtaButton, not the private _ProButton: same widget, but
-                  // this one is visible outside pro_gate.dart.
-                  child: ProCtaButton(
-                    label: 'Start ${ProConfig.trialDays}-day free trial',
-                    onTap: () {
-                      state.analytics?.log('pro_gate_tapped', {'gate': 'settings'});
-                      showPaywall(context, trigger: PaywallTrigger.settings);
-                    },
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Free plan: ${ProConfig.freeTrackerLimit} trackers · ${ProConfig.freeHistoryDays} days of history. '
-              'Everything you have already logged stays yours.',
-              style: TextStyle(fontSize: 11, height: 1.35, fontWeight: FontWeight.w500, color: TrackTheme.label3(dark)),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final renew = ent.autoRenew
-        ? (ent.expiresAt == null ? 'Renews automatically' : 'Renews ${shortDate(ent.expiresAt!)}')
-        : 'Cancelled · access until ${ent.expiresAt == null ? '—' : shortDate(ent.expiresAt!)}';
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(15, 14, 15, 14),
-      decoration: BoxDecoration(
-        color: TrackTheme.surface(dark),
-        borderRadius: BorderRadius.circular(TrackTheme.radiusCard),
-        boxShadow: TrackTheme.cardShadow(dark),
-        border: Border.all(color: ProPalette.gold.withValues(alpha: dark ? .3 : .45), width: 1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.verified_outlined, size: 18, color: ProPalette.goldDeep),
-              const SizedBox(width: 8),
-              Text(
-                ent.planTitle,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -.3,
-                  color: TrackTheme.label(dark),
-                ),
-              ),
-              const Spacer(),
-              const ProChip(compact: true, label: 'ACTIVE'),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            renew,
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: TrackTheme.label2(dark)),
-          ),
-          if (ent.inTrial) ...[
-            const SizedBox(height: 4),
-            Text(
-              '${ent.trialDaysLeft} days of free trial left — cancel anytime and pay nothing.',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: TrackTheme.label3(dark)),
-            ),
-          ],
-          // No "unverified but active" case exists any more: an unverified claim
-          // cannot be active (`Entitlement.active`), so it is rendered above by
-          // the confirming card instead. Pro here is always server-verified.
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _ProOutlineButton(
-                  label: 'Manage',
-                  onTap: () async {
-                    state.analytics?.log('manage_opened');
-                    final url = state.billing?.manageUrl(packageName: state.packageName);
-                    if (url != null) await launchManage(context, url);
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _ProOutlineButton(label: 'Restore', onTap: () => restoreFromSettings(context, state)),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ProOutlineButton extends StatelessWidget {
-  const _ProOutlineButton({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return GestureDetector(
-      onTap: () {
-        Haptics.light();
-        onTap();
-      },
-      child: Container(
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: dark ? Colors.white.withValues(alpha: .07) : Colors.black.withValues(alpha: .04),
-          borderRadius: BorderRadius.circular(11),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: TrackTheme.label(dark)),
-        ),
-      ),
-    );
-  }
-}
-
-/// Restore from Settings: same path the paywall uses, but with a plain result.
-Future<void> restoreFromSettings(BuildContext context, AppState state) async {
-  state.analytics?.log('restore_started');
-  final before = state.isPro;
-  await state.billing?.restore();
-  await Future<void>.delayed(const Duration(seconds: 4));
-  if (!context.mounted) return;
-  if (state.isPro && !before) {
-    unawaited(showTrackDialog(context, title: 'Welcome back', body: 'Pro restored. Everything is unlocked.'));
-  } else if (!state.isPro) {
-    unawaited(
-      showTrackDialog(
-        context,
-        title: 'Nothing to restore',
-        body:
-            'No active subscription is linked to this Google account. Subscribed with a different account? Switch in the Play Store and try again.',
-      ),
-    );
-  }
-}
-
 /// Confirmation sheet for irreversible actions. Returns false when dismissed.
 Future<bool> showTrackConfirm(
   BuildContext context, {
@@ -1029,20 +658,6 @@ Future<void> launchPlayListing(BuildContext context, String packageName) async {
   final ok = await launcher.launchUrl(url, mode: launcher.LaunchMode.externalApplication);
   if (!ok && context.mounted) {
     unawaited(showTrackDialog(context, title: 'Rate Track Pro', body: 'Could not open the Play Store on this device.'));
-  }
-}
-
-Future<void> launchManage(BuildContext context, String? url) async {
-  final target = url ?? 'https://play.google.com/store/account/subscriptions';
-  final ok = await launcher.launchUrl(Uri.parse(target), mode: launcher.LaunchMode.externalApplication);
-  if (!ok && context.mounted) {
-    unawaited(
-      showTrackDialog(
-        context,
-        title: 'Open Google Play',
-        body: 'Find Track Pro under Play Store → Payments & subscriptions → Subscriptions.',
-      ),
-    );
   }
 }
 
@@ -1123,39 +738,6 @@ class _ProfileCard extends StatelessWidget {
                             '${state.hasCommitments ? '${state.commitments.length} routines' : '${state.visibleTrackers.length} trackers'}',
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: TrackTheme.label3(dark)),
                 ),
-                const SizedBox(height: 6),
-                // The badge used to be unconditional: every free user was shown a
-                // "TRACK PRO" chip they had not bought.
-                if (state.isPro)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(color: ProPalette.gold, borderRadius: BorderRadius.circular(7)),
-                    child: const Text(
-                      'TRACK PRO',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: .3,
-                        color: ProPalette.goldText,
-                      ),
-                    ),
-                  )
-                else
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(color: TrackTheme.fill(dark), borderRadius: BorderRadius.circular(7)),
-                    // Shown only in the non-Pro branch above, so this cannot claim a
-                    // tier the entitlement does not hold.
-                    child: Text(
-                      'Free plan',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: .2,
-                        color: TrackTheme.label2(dark),
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),

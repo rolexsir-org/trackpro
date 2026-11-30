@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../config/pro_config.dart';
 import '../data/focus_engine.dart';
 import '../main.dart' show Pressable, TrackTheme;
 import '../models/focus_models.dart';
@@ -11,18 +10,15 @@ import '../services/haptics.dart';
 import '../state/app_state.dart';
 import '../widgets/glass.dart';
 import '../widgets/large_title_header.dart';
-import '../widgets/pro_gate.dart';
 import 'focus_screen.dart';
 import 'focus_setup_sheets.dart';
 import 'log_sheets.dart';
-import 'paywall_screen.dart';
 
 /// Profiles and schedules — the two "set it up once" halves of Focus Lock.
 ///
-/// Both are Pro, and both are *additive*: free users can run every mode, cover apps
-/// and read their own history without either. Nothing on this screen is required to
-/// use Focus Lock at all, which is why the locked state explains what would be
-/// cheaper with it (one tap instead of six) rather than blocking a feature.
+/// Both are *additive*: every mode, app coverage and the full session history work
+/// without either. Nothing on this screen is required to use Focus Lock at all;
+/// it saves the setup you would otherwise repeat each session.
 ///
 /// Schedules arm a **reminder**, not an auto-start. See
 /// `NotificationService.scheduleFocusSession`: the session begins when the person
@@ -71,21 +67,8 @@ class FocusProfilesScreen extends StatelessWidget {
                       )
                     else ...[
                       // -------------------------------------------------- profiles
-                      SectionLabel(
-                        'Profiles',
-                        trailing: app.canUseFocusProfiles ? _AddButton(onTap: () => _editProfile(context)) : null,
-                      ),
-                      if (!app.canUseFocusProfiles)
-                        ProLockedRow(
-                          title: 'Saved profiles',
-                          subtitle:
-                              'One tap to start the exact session you use every day — mode, length and '
-                              'app list included.',
-                          emoji: 'profile',
-                          accent: TrackTheme.purple,
-                          onTap: () => showPaywall(context, trigger: PaywallTrigger.focusProfiles),
-                        )
-                      else if (app.focusProfiles.isEmpty)
+                      SectionLabel('Profiles', trailing: _AddButton(onTap: () => _editProfile(context))),
+                      if (app.focusProfiles.isEmpty)
                         const InsightCard(
                           emoji: 'profile',
                           title: 'No profiles yet.',
@@ -105,21 +88,8 @@ class FocusProfilesScreen extends StatelessWidget {
                           ),
 
                       // ------------------------------------------------- schedules
-                      SectionLabel(
-                        'Schedules',
-                        trailing: app.canUseFocusSchedules ? _AddButton(onTap: () => _editSchedule(context)) : null,
-                      ),
-                      if (!app.canUseFocusSchedules)
-                        ProLockedRow(
-                          title: 'Scheduled deep focus',
-                          subtitle:
-                              'Track Pro reminds you at the time you chose, with one tap to start. It never '
-                              'starts covering apps on its own.',
-                          emoji: 'schedule',
-                          accent: TrackTheme.indigo,
-                          onTap: () => showPaywall(context, trigger: PaywallTrigger.focusSchedules),
-                        )
-                      else if (app.focusSchedules.isEmpty)
+                      SectionLabel('Schedules', trailing: _AddButton(onTap: () => _editSchedule(context))),
+                      if (app.focusSchedules.isEmpty)
                         const InsightCard(
                           emoji: 'schedule',
                           title: 'No schedules yet.',

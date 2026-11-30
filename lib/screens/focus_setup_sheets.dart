@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../config/pro_config.dart';
 import '../data/focus_engine.dart';
 import '../main.dart' show Pressable, TrackTheme;
 import '../models/focus_models.dart';
@@ -12,10 +11,8 @@ import '../services/focus_platform.dart';
 import '../services/haptics.dart';
 import '../state/app_state.dart';
 import '../widgets/glass.dart';
-import '../widgets/pro_gate.dart';
 import 'focus_screen.dart';
 import 'log_sheets.dart';
-import 'paywall_screen.dart';
 
 /// Setting up a focus session.
 ///
@@ -108,9 +105,6 @@ class _StartBodyState extends State<_StartBody> {
     _packages = List<String>.from(widget.packages ?? const <String>[]);
     _commitmentId = widget.commitmentId;
     _goal = widget.goalLabel ?? 'Focus session';
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<AppState>().setFocusDraftAppCount(_packages.length);
-    });
   }
 
   void _setMode(FocusMode mode) {
@@ -124,11 +118,9 @@ class _StartBodyState extends State<_StartBody> {
   }
 
   Future<void> _pickApps() async {
-    final app = context.read<AppState>();
     final picked = await showFocusAppPicker(context, selected: _packages, mode: _mode);
     if (picked == null || !mounted) return;
     setState(() => _packages = picked);
-    app.setFocusDraftAppCount(picked.length);
   }
 
   Future<void> _pickGoal() async {
@@ -232,16 +224,6 @@ class _StartBodyState extends State<_StartBody> {
                 accent: TrackTheme.indigo,
                 onTap: _pickApps,
               ),
-              if (!app.canBlockMoreApps)
-                ProLockedRow(
-                  title: 'Cover the whole list',
-                  subtitle:
-                      'Pro covers every app you open when you are avoiding work — free sessions cover '
-                      '${ProConfig.freeBlockedApps}.',
-                  emoji: 'focus',
-                  accent: TrackTheme.indigo,
-                  onTap: () => showPaywall(context, trigger: PaywallTrigger.focusApps),
-                ),
             ],
           ),
         ],
@@ -800,8 +782,6 @@ class _AppPickerBodyState extends State<_AppPickerBody> {
             return a.label.toLowerCase().compareTo(b.label.toLowerCase());
           });
 
-    final atLimit = !app.canBlockMoreApps;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -831,8 +811,7 @@ class _AppPickerBodyState extends State<_AppPickerBody> {
                 _AppRow(
                   info: info,
                   selected: _selected.contains(info.packageName),
-                  locked: !info.protectedFromBlocking && atLimit && !_selected.contains(info.packageName),
-                  onToggle: () => _toggle(info, app),
+                  onToggle: () => _toggle(info),
                 ),
               if (visible.length > 200)
                 Padding(
@@ -844,18 +823,6 @@ class _AppPickerBodyState extends State<_AppPickerBody> {
                 ),
             ],
           ),
-        if (atLimit) ...[
-          const SizedBox(height: 10),
-          ProLockedRow(
-            title: 'Cover more than ${ProConfig.freeBlockedApps} apps',
-            subtitle:
-                'Pro removes the ceiling on the app list. Every mode, the timer and your session '
-                'history stay free.',
-            emoji: 'focus',
-            accent: TrackTheme.indigo,
-            onTap: () => showPaywall(context, trigger: PaywallTrigger.focusApps),
-          ),
-        ],
         const SizedBox(height: 12),
         TrackFilledButton(
           label: _selected.isEmpty
@@ -879,33 +846,27 @@ class _AppPickerBodyState extends State<_AppPickerBody> {
     );
   }
 
-  void _toggle(FocusAppInfo info, AppState app) {
+  void _toggle(FocusAppInfo info) {
     if (info.protectedFromBlocking) {
       showTrackToast(context, '${info.label} is protected and is never covered');
       return;
     }
-    if (_selected.contains(info.packageName)) {
-      setState(() => _selected.remove(info.packageName));
-      app.setFocusDraftAppCount(_selected.length);
-      Haptics.selection();
-      return;
-    }
-    if (!app.canBlockMoreApps) {
-      showPaywall(context, trigger: PaywallTrigger.focusApps);
-      return;
-    }
-    setState(() => _selected.add(info.packageName));
-    app.setFocusDraftAppCount(_selected.length);
+    setState(() {
+      if (_selected.contains(info.packageName)) {
+        _selected.remove(info.packageName);
+      } else {
+        _selected.add(info.packageName);
+      }
+    });
     Haptics.selection();
   }
 }
 
 class _AppRow extends StatelessWidget {
-  const _AppRow({required this.info, required this.selected, required this.locked, required this.onToggle});
+  const _AppRow({required this.info, required this.selected, required this.onToggle});
 
   final FocusAppInfo info;
   final bool selected;
-  final bool locked;
   final VoidCallback onToggle;
 
   @override
@@ -942,8 +903,6 @@ class _AppRow extends StatelessWidget {
             ),
             if (info.protectedFromBlocking)
               Icon(Icons.lock_outline_rounded, size: 16, color: TrackTheme.label3(dark))
-            else if (locked)
-              ProChip(compact: true)
             else
               Icon(
                 selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,

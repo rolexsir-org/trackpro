@@ -85,7 +85,6 @@ cp release-defines.example.json release-defines.json
 
 ```json
 {
-  "TRACK_VERIFY_URL": "https://YOUR-BACKEND/billing/verify",
   "TRACK_TERMS_URL": "https://YOUR-SITE/terms",
   "TRACK_PRIVACY_URL": "https://YOUR-SITE/privacy",
   "TRACK_SUPPORT_EMAIL": "support@YOUR-SITE"
@@ -93,9 +92,8 @@ cp release-defines.example.json release-defines.json
 ```
 
 - All URLs must be HTTPS (`AppEnvironment.validate()` flags anything else).
-- Without `TRACK_VERIFY_URL` the app **cannot grant Pro** — purchase
-  verification fails closed by design. Deploy the verification backend first
-  (see `MONETIZATION.md`).
+- There is no verification define: the app is a free release with no purchases
+  and no billing backend (`MONETIZATION.md`).
 
 ## 4. Build the release artifacts
 
@@ -136,7 +134,7 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 
 Release-build smoke list: first launch → onboarding/Today screen; log a value;
 kill + relaunch (persistence); add the widget; schedule the 9pm check-in;
-start/stop a Focus session; open the paywall; Settings → export data;
+start/stop a Focus session; Settings → export data;
 dark mode. R8 problems show up **only** here, never in debug.
 
 ## 6. Versioning

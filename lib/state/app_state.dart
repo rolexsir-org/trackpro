@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../config/app_environment.dart';
-import '../config/pro_config.dart';
 import '../data/commitment_repository.dart';
 import '../data/cycle_stats.dart';
 import '../data/db/database.dart';
@@ -17,8 +16,6 @@ import '../data/insights_engine.dart';
 import '../data/value_validation.dart';
 import '../models/focus_models.dart';
 import '../models/models.dart';
-import '../services/billing_service.dart';
-import '../services/pro_analytics.dart';
 import '../services/haptics.dart';
 import '../services/focus_platform.dart';
 import '../services/health_service.dart';
@@ -40,8 +37,6 @@ class AppState extends ChangeNotifier {
     this.screenTime,
     this.notifications,
     this.widgetBridge,
-    this.billing,
-    this.analytics,
     this.packageName = 'com.track.app',
   });
 
@@ -65,12 +60,7 @@ class AppState extends ChangeNotifier {
   final NotificationService? notifications;
   final WidgetBridge? widgetBridge;
 
-  /// Play Billing. Null in tests and on platforms without a store — every call
-  /// site null-checks rather than pretending billing always exists.
-  BillingService? billing;
-  ProAnalytics? analytics;
-
-  /// Used for the "manage subscription" deep link and server verification.
+  /// Used for the store-listing deep link (Settings → Rate Track Pro).
   final String packageName;
 
   final List<Tracker> trackers = <Tracker>[];
@@ -95,11 +85,6 @@ class AppState extends ChangeNotifier {
 
   String _range = 'week';
   bool editing = false;
-
-  /// Current Pro entitlement. Defaults to free, so a crash in billing can never
-  /// accidentally unlock everything.
-  Entitlement entitlement = Entitlement.free;
-  DateTime? softPromptLastShown;
 
   /// SQL-derived counts, refreshed opportunistically (the "1,284 entries" tiles).
   /// These are the honest replacements for the hardcoded numbers the first draft
@@ -561,35 +546,13 @@ class AppState extends ChangeNotifier {
   List<FocusAppInfo> focusApps = <FocusAppInfo>[];
 
   // ------------------------------------------------------------------- limits
-  /// Free keeps three covered apps per session; Pro keeps the whole list.
-  bool get canBlockMoreApps => isPro || _blockedAppCount < ProConfig.freeBlockedApps;
-  bool get canUseFocusProfiles => isPro;
-  bool get canUseFocusSchedules => isPro;
-  bool get canSeeFocusAnalytics => isPro;
-
-  int _blockedAppCount = 0;
-
-  /// How many apps the session being configured would cover. Set by the setup sheet
-  /// so the limit can be explained before the session starts rather than after.
-  void setFocusDraftAppCount(int count) {
-    if (_blockedAppCount == count) return;
-    _blockedAppCount = count < 0 ? 0 : count;
-    notifyListeners();
-  }
-
-  /// The history a free user sees. Pro sees all of it. Note this gates *reading old
-  /// sessions*, never the session that just finished — that summary is shown
-  /// immediately, and the row is kept regardless of tier.
-  List<FocusSession> get visibleFocusHistory =>
-      canSeeFocusAnalytics ? focusHistory : focusHistory.take(ProConfig.freeFocusHistorySessions).toList();
-
-  int get hiddenFocusSessions =>
-      canSeeFocusAnalytics ? 0 : (focusHistory.length - ProConfig.freeFocusHistorySessions).clamp(0, 1 << 30).toInt();
-
+  // Every Focus Lock capability is included in the free release: profiles,
+  // schedules, the whole app list and the full session history are not gated,
+  // and no tier concept exists any more.
   // ------------------------------------------------------------- permissions
-  /// Re-reads the device's grants. Never grants anything itself, and never touches
-  /// the entitlement: enabling a permission is not a purchase, and treating it as
-  /// one would be the single most dishonest thing this app could do.
+  /// Re-reads the device's grants. Never grants anything itself: enabling a
+  /// permission is a user action in the OS, and treating it as anything else
+  /// would be the single most dishonest thing this app could do.
   Future<void> refreshFocusPermissions() async {
     final repo = focusRepo;
     if (repo == null) return;
@@ -845,15 +808,15 @@ class AppState extends ChangeNotifier {
     await refreshFocusState();
   }
 
-  /// Re-arms the scheduled-session reminders, honouring both the switch and the
-  /// tier. Called from `syncReminders`, so a tier change that lapses (a cancelled
-  /// subscription) also lapses the schedules it was entitled to.
+  /// Re-arms the scheduled-session reminders, honouring the switch in the
+  /// schedule editor. Called from `syncReminders`, so a reboot, an update or a
+  /// reinstall re-arms every schedule the user asked for.
   Future<void> syncFocusSchedules() async {
     final n = notifications;
     final repo = focusRepo;
     if (n == null || repo == null) return;
     for (final schedule in repo.schedules) {
-      if (!isPro || !schedule.enabled) {
+      if (!schedule.enabled) {
         await n.cancelFocusSchedule(schedule.notificationId);
         continue;
       }
@@ -994,12 +957,6 @@ class AppState extends ChangeNotifier {
       _loaded = true;
       notifyListeners();
       unawaited(_optionalStage('Insights', _refreshAggregates));
-
-      // Billing is wired by `reconcileEntitlement()` from `main()`, after
-      // `billing.init(cached:)`. It is the slowest dependency and nothing on the
-      // first frame depends on it: the cached entitlement has already painted the
-      // correct tier (and, being fail-closed, cannot grant Pro on its own).
-      bindBilling();
     } finally {
       _loading = null;
     }
@@ -1031,67 +988,10 @@ class AppState extends ChangeNotifier {
     await syncFocusSchedules();
   }
 
-  void _onBillingChanged() {
-    // Surface billing errors in Settings without turning them into global state.
-    notifyListeners();
-  }
-
-  /// The subscription on [BillingService.updates], kept so it can be cancelled.
-  /// `dart:async` is imported for exactly this plus `unawaited`.
-  StreamSubscription<Entitlement>? _billingUpdates;
-
-  /// True once the billing layer has been wired. Guarding this makes
-  /// [bindBilling] idempotent, which it was not: `load()` and
-  /// `reconcileEntitlement()` both call it, so every purchase event ran
-  /// `applyEntitlement` **twice** — two settings writes, two widget snapshots, two
-  /// aggregate refreshes — and `_onBillingChanged` was registered twice on the same
-  /// [ChangeNotifier], which calls each listener once per registration.
-  bool _billingBound = false;
-
   bool _disposed = false;
 
-  Future<void> _recordPurchaseIfAny(Entitlement ent) async {
-    if (ent.purchaseToken == null) return;
-    await repo.dao.recordPurchase(
-      productId: ent.productId ?? '',
-      purchaseToken: ent.purchaseToken!,
-      status: ent.inTrial ? 'trial' : 'active',
-      purchasedAt: DateTime.now(),
-      expiresAt: ent.expiresAt,
-      autoRenew: ent.autoRenew,
-      acknowledged: true,
-      serverVerified: ent.verified,
-      trial: ent.inTrial,
-    );
-  }
-
-  /// Wires the billing layer into app state: listen for entitlement changes and
-  /// push them into the UI + persistence.
-  void bindBilling() {
-    final b = billing;
-    if (b == null || _billingBound) return;
-    _billingBound = true;
-    b.addListener(_onBillingChanged);
-    _billingUpdates = b.updates.listen((ent) async {
-      if (_disposed) return;
-      await applyEntitlement(ent);
-      await _recordPurchaseIfAny(ent);
-    });
-  }
-
-  /// Called once at start-up, after `billing.init(cached:)`: re-verifies the
-  /// stored purchase with the backend and retries anything left pending.
-  Future<void> reconcileEntitlement() async {
-    bindBilling();
-    final b = billing;
-    if (b == null) return;
-    await b.retryPendingVerification();
-    await b.reconcile();
-    await applyEntitlement(b.entitlement);
-  }
-
-  /// Called on resume: an entitlement that expired while the app was backgrounded
-  /// must not survive, and the server may have seen a refund or a cancellation.
+  /// Called on resume: permissions can be granted or revoked while the app is
+  /// backgrounded, and a reminder armed before a reboot must be re-armed.
   ///
   /// A foreground event is not evidence that the app finished starting. Android resumes
   /// the activity while the first `load()` is still in flight, and the previous code
@@ -1127,23 +1027,6 @@ class AppState extends ChangeNotifier {
       screenTimeApps = <ScreenTimeAppUsage>[];
       notifyListeners();
     }
-
-    final b = billing;
-    if (b == null) return;
-    b.reevaluate();
-    await b.retryPendingVerification();
-    await b.reconcile();
-    await applyEntitlement(b.entitlement);
-  }
-
-  /// True while a purchase is waiting on the backend: the UI shows an honest
-  /// "confirming with Google Play" state instead of a spinner that never ends.
-  bool get purchaseAwaitingVerification => billing?.hasPendingVerification ?? false;
-
-  /// Re-checks a purchase on demand (Settings → "Check purchase again").
-  Future<void> recheckPurchase() async {
-    await billing?.recheck();
-    await applyEntitlement(billing?.entitlement ?? Entitlement.free);
   }
 
   Future<void> _reloadFromDb() async {
@@ -1214,18 +1097,10 @@ class AppState extends ChangeNotifier {
     isDark = (await repo.dao.getSetting('dark')) == '1';
     onboarded = (await repo.dao.getSetting('onboarded')) == '1';
 
-    // Cached entitlement: instant correct tier on a cold start, then the billing
-    // layer reconciles with Google Play a moment later.
-    final raw = await repo.dao.getSetting('pro.entitlement');
-    if (raw != null) {
-      try {
-        entitlement = Entitlement.fromJson((jsonDecode(raw) as Map).cast<String, Object?>());
-      } catch (_) {
-        entitlement = Entitlement.free;
-      }
-    }
-    final prompted = await repo.dao.getSetting('pro.softPromptShown');
-    softPromptLastShown = prompted == null ? null : DateTime.tryParse(prompted);
+    // Note what is deliberately NOT read here: the legacy `pro.entitlement` and
+    // `pro.softPromptShown` settings keys. The free release has no entitlement
+    // concept; a key left behind by a previous build is ignored, never deleted,
+    // so upgrading in place touches nothing the user stored.
 
     // Health Connect's *last known* standing, from the database rather than memory.
     // Re-asked in the background on launch (`refreshHealthPermission`), because a
@@ -1556,62 +1431,16 @@ class AppState extends ChangeNotifier {
       if (momentum[c.id]?.restart != null) c,
   ];
 
-  bool canAddCommitment() => isPro || commitments.length < ProConfig.freeCommitmentLimit;
+  // ------------------------------------------------------- feature access
+  // Track Pro is a free release (see MONETIZATION.md): every feature is open to
+  // every user, so there is no entitlement object, no tier predicate and no
+  // ceiling. Trackers, history, insights, Health Connect, every reminder, all
+  // three widget rings and every Focus Lock capability are unconditional; the
+  // only limits left are the ones the platform or the data itself imposes.
 
-  // ------------------------------------------------------- freemium policy
-  /// Single decision point for "is this Pro?". Every lock in the UI reads these,
-  /// so the packaging in `ProConfig` can never disagree with the app.
-  bool get isPro => entitlement.active;
-
-  bool get atTrackerLimit => !canAddTracker();
-
-  bool canAddTracker() => ProConfig.canAddTracker(isPro: isPro, active: visibleTrackers.length);
-
-  /// Days of history the current tier can see (charts, heatmaps, history lists).
-  int get historyWindow => ProConfig.historyWindowDays(isPro: isPro, available: repo.windowDays);
-
-  /// True when day `daysAgo` is past the free window — used to draw the lock
-  /// marker on charts instead of silently truncating them.
-  bool isHistoryLocked(int daysAgo) => ProConfig.isHistoryLocked(isPro: isPro, daysAgo: daysAgo);
-
-  bool get canUseHealthSync => isPro;
-
-  bool get canUseAdvancedInsights => isPro;
-
-  bool get canUseProNotifications => isPro;
-
-  int get widgetRingCount => ProConfig.widgetRings(isPro: isPro);
-
-  /// Copy for the tier, used by Settings and the paywall.
-  String get planStatusLine => entitlement.statusLine;
-
-  void markSoftPromptShown() {
-    softPromptLastShown = DateTime.now();
-    unawaited(repo.dao.setSetting('pro.softPromptShown', softPromptLastShown!.toIso8601String()));
-  }
-
-  /// Applies a fresh entitlement from the billing layer: update the UI now,
-  /// persist for the next cold start, and refresh the widget (its ring count and
-  /// its "locked" hint both depend on the tier).
-  Future<void> applyEntitlement(Entitlement ent) async {
-    entitlement = ent;
-    // Gates re-evaluate with the new tier: a window that is no longer covered
-    // collapses to free immediately, mid-session, without waiting for a restart.
-    if (!isPro && _range != 'week') _range = 'week';
-    Haptics.commit();
-    notifyListeners();
-    await repo.dao.setSetting('pro.entitlement', jsonEncode(ent.toJson()));
-    await _writeWidgetSnapshot();
-    await _syncNotifications();
-    // Pro unlocks deeper analysis: recompute now so the newly-unlocked insights
-    // are there the moment the paywall closes.
-    unawaited(_refreshAggregates());
-  }
-
-  /// Notification set = tier **and** user preference.
+  /// Notification set = user preference.
   ///
-  /// The daily check-in is free for everyone (it is the habit loop, not the
-  /// upsell); the streak saver and the weekly report are Pro and additionally
+  /// The daily check-in, the streak saver and the weekly report are all
   /// switchable. Whatever the combination, exactly one schedule per reminder id
   /// exists afterwards — `schedule*` cancels before it schedules.
   Future<void> _syncNotifications() async {
@@ -1635,13 +1464,13 @@ class AppState extends ChangeNotifier {
       await n.cancelCheckIn();
     }
 
-    if (isPro && notifyStreakSaver) {
+    if (notifyStreakSaver) {
       await n.syncStreakSaver(this);
     } else {
       await n.cancelStreakSaver();
     }
 
-    if (isPro && notifyWeekly) {
+    if (notifyWeekly) {
       await n.scheduleWeeklyReport();
     } else {
       await n.cancelWeekly();
@@ -1702,10 +1531,9 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The insights window. Clamped on **read**, so an entitlement that lapses — or
-  /// a value persisted while Pro — cannot leave a free user looking at 90 days of
-  /// history. The user's own choice is kept and returns if they re-subscribe.
-  String get range => isPro ? _range : 'week';
+  /// The insights window. The user's own choice of Week / Month / 90 days —
+  /// every range is available to everyone in the free release.
+  String get range => _range;
 
   void setRange(String r) {
     _range = r;
@@ -2038,18 +1866,11 @@ class AppState extends ChangeNotifier {
 
   /// Shows or hides [id] on Today. Returns whether anything changed.
   ///
-  /// The free tracker ceiling is enforced **here**, not in the screens: showing a
-  /// hidden tracker when [canAddTracker] is false is refused (returns false, changes
-  /// nothing) so the caller can offer the upgrade. Previously only one of the four
-  /// call sites checked, and the Trackers edit button and Today's long-press menu
-  /// could show trackers past the limit. Hiding is always allowed, and a user who is
-  /// already over the limit keeps every tracker they show.
+  /// There is no tracker ceiling in the free release, so showing and hiding are
+  /// always allowed, and the return value only reports whether the tracker
+  /// actually changed state.
   bool toggleHidden(String id) {
     final t = byId(id);
-    if (t.hidden && !canAddTracker()) {
-      Haptics.warning();
-      return false;
-    }
     t.hidden = !t.hidden;
     Haptics.selection();
     notifyListeners();
@@ -2096,8 +1917,8 @@ class AppState extends ChangeNotifier {
   }
 
   /// Adds or removes an "add more" catalogue tracker. Returns whether anything
-  /// changed: false for an unknown id, or when adding would put one more tracker on
-  /// Today past the free ceiling (see [toggleHidden] — same rule, same reason).
+  /// changed: false only for an unknown id. There is no limit on how many
+  /// trackers can be shown at once.
   bool toggleAdded(String id) {
     final adding = !added.contains(id);
     if (adding) {
@@ -2107,11 +1928,6 @@ class AppState extends ChangeNotifier {
         return false;
       }
       final existing = trackerOrNull(id);
-      final takesASlot = existing == null || existing.hidden;
-      if (takesASlot && !canAddTracker()) {
-        Haptics.warning();
-        return false;
-      }
       added.add(id);
       if (existing != null) {
         existing.hidden = false;
@@ -2225,7 +2041,6 @@ class AppState extends ChangeNotifier {
       healthPermission = HealthPermissionState.unavailable;
       return 0;
     }
-    if (!canUseHealthSync) return -2; // Pro feature; the caller opens the paywall
 
     // Always ask the platform for the current standing. In particular, do not use
     // `isAuthorized` as a reason to call requestAuthorization: a new service instance
@@ -2381,8 +2196,9 @@ class AppState extends ChangeNotifier {
 
     unawaited(_refreshAggregates());
     unawaited(_writeWidgetSnapshot());
-    // Streak saver is Pro-only: for free users the daily check-in already runs.
-    if (isPro) unawaited(notifications?.syncStreakSaver(this) ?? Future<void>.value());
+    // Keep the streak saver in step with the write: it re-evaluates after every
+    // change so a reminder only fires while a streak is genuinely at risk.
+    unawaited(notifications?.syncStreakSaver(this) ?? Future<void>.value());
     return true;
   }
 
@@ -2429,15 +2245,10 @@ class AppState extends ChangeNotifier {
   /// which does not dispose its value — so in the app this is a formality that keeps
   /// the ownership story honest, and in tests it is the difference between a clean
   /// run and a "A ChangeNotifier was used after being disposed" failure from a
-  /// purchase event that landed after `tearDown`.
+  /// widget snapshot timer that landed after `tearDown`.
   @override
   void dispose() {
     _disposed = true;
-    _billingBound = false;
-    final sub = _billingUpdates;
-    _billingUpdates = null;
-    if (sub != null) unawaited(sub.cancel());
-    billing?.removeListener(_onBillingChanged);
     widgetBridge?.dispose();
     super.dispose();
   }

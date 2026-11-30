@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/design_system.dart';
-import '../config/pro_config.dart';
 import '../data/momentum.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
@@ -10,7 +9,6 @@ import '../widgets/glass.dart';
 import '../widgets/large_title_header.dart';
 import 'commitment_sheets.dart';
 import 'measurements_page.dart';
-import 'paywall_screen.dart';
 import 'settings_screen.dart';
 
 /// Routines — where commitments are created, edited, paused and retired.
@@ -80,32 +78,19 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
                     Expanded(
                       child: TrackFilledButton(
                         label: 'Add routine',
-                        onTap: () => state.canAddCommitment()
-                            ? showTemplatePicker(context)
-                            : showPaywall(context, trigger: PaywallTrigger.commitmentLimit),
+                        onTap: () => showTemplatePicker(context),
                       ),
                     ),
                     const SizedBox(width: Editorial.s2),
                     Expanded(
                       child: TrackTintedButton(
                         label: 'From scratch',
-                        onTap: () => state.canAddCommitment()
-                            ? showCommitmentEditor(context)
-                            : showPaywall(context, trigger: PaywallTrigger.commitmentLimit),
+                        onTap: () => showCommitmentEditor(context),
                       ),
                     ),
                   ],
                 ),
               ],
-              if (!state.isPro && !state.canAddCommitment())
-                Padding(
-                  padding: const EdgeInsets.only(top: Editorial.s3),
-                  child: Text(
-                    'Free includes ${ProConfig.freeCommitmentLimit} routines. Yours and every logged day '
-                    'stay put; Pro removes the limit.',
-                    style: Editorial.caption,
-                  ),
-                ),
               if (archived.isNotEmpty) ...[
                 const SizedBox(height: Editorial.s6),
                 Text('ARCHIVED', style: Editorial.label),

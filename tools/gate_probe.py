@@ -143,36 +143,38 @@ PROBES = [
     ('P-09', 'cloud backup re-enabled for the database', [
         ('android/app/src/main/AndroidManifest.xml', 'android:allowBackup="false"', 'android:allowBackup="true"'),
     ]),
-    ('P-10', 'an unverified entitlement treated as Pro', [
-        ('lib/config/pro_config.dart', 'if (!verified) return false;', 'if (!verified) return true;'),
+    ('F-01', 'a purchase SDK back in the manifest', [
+        ('pubspec.yaml', '  cupertino_icons: ^2.0.0', '  in_app_purchase: ^3.2.0\n  cupertino_icons: ^2.0.0'),
     ]),
-    ('P-11', 'a provisional entitlement not marked pending', [
-        ('re', 'lib/config/pro_config.dart', r'\bpending: true,', 'pending: false,'),
+    ('F-02', 'the entitlement predicate back in the state layer', [
+        ('lib/state/app_state.dart', '  List<Tracker> get visibleTrackers =>',
+         '  bool get isPro => entitlement.isPro;\n\n  List<Tracker> get visibleTrackers =>'),
     ]),
-    ('P-12', 'a verifier wired with no backend decision', [
-        ('re', 'lib/main.dart', r'AppEnvironment\.hasVerifyBackend', 'true'),
-        ('re', 'lib/main.dart', r'AppEnvironment\.validate\(\)', 'const <String>[]'),
-        ('re', 'test/app_environment_test.dart', r'AppEnvironment\.assertNotMisconfigured\(\);', '// removed'),
+    ('F-02', 'a paywall widget back under lib/', [
+        ('lib/widgets/dialogs.dart', 'import \'package:flutter/material.dart\';', 'import \'package:flutter/material.dart\';\n\nclass ProGate extends StatelessWidget {\n  const ProGate({super.key});\n  @override\n  Widget build(BuildContext context) => const SizedBox.shrink();\n}'),
     ]),
-    ('P-13', 'verification ordered before the purchase is acknowledged', [
-        ('re', 'lib/services/billing_service.dart', r'await _verify\(productId:', 'await _verifyRenamed(productId:'),
+    ('F-03', 'a free-tier ceiling getter back on AppState', [
+        ('lib/state/app_state.dart', '  List<Tracker> get visibleTrackers =>',
+         '  int get freeTrackerLimit => 5;\n\n  List<Tracker> get visibleTrackers =>'),
     ]),
-    ('P-14', 'a purchase token handed to analytics', [
-        ('lib/services/billing_service.dart',
-         "_analytics?.log('purchase_started', {'plan': plan.id, 'trigger': environmentLabel});",
-         "_analytics?.log('purchase_started', {'plan': plan.id, 'purchaseToken': token});"),
+    ('F-04', 'restore-purchase copy back in Settings', [
+        ('re', 'lib/screens/settings_screen.dart', r"'Rate Track Pro'", "'Restore purchases'"),
     ]),
-    ('P-15', 'a second declaration of the verifier seam', [
-        ('lib/services/billing_service.dart', 'abstract class PurchaseVerifier {',
-         'abstract class PurchaseVerifier {\n  Future<bool> legacy(String productId, String token, String signature);\n}\n\nabstract class PurchaseVerifier {'),
+    ('F-05', 'a tier flag back in the widget payload', [
+        ('lib/services/widget_bridge.dart', "'summary':", "'pro': false, 'summary':"),
     ]),
-    ('P-16', 'product ids matched by substring', [
-        ('lib/config/pro_config.dart', '      if (p.id == productId) return p;',
-         "      if (productId.contains('lifetime') && p.kind == PlanKind.lifetime) return p;"),
+    ('F-06', 'a verification endpoint back in the build config', [
+        ('lib/config/app_environment.dart', 'static const String termsUrl =',
+         'static const String verifyUrl = String.fromEnvironment(\'TRACK_VERIFY_URL\');\n'
+         '  static const String termsUrl ='),
     ]),
-    ('P-17', 'a refund promise the app does not grant', [
-        ('lib/config/pro_config.dart', "    return 'Free today \u00b7 cancel anytime",
-         "    return '14-day no-questions refunds. Free today \u00b7 cancel anytime"),
+    ('F-07', 'the configuration guard call removed from its test', [
+        ('test/app_environment_test.dart', 'AppEnvironment.assertNotMisconfigured();', '// removed'),
+    ]),
+    # The recordedDays rename is P-41's probe, so F-08 exercises a different member of the
+    # same unlock contract: the Health Connect sync entry point.
+    ('F-08', 'the Health Connect sync entry point removed from AppState', [
+        ('lib/state/app_state.dart', 'Future<int> syncHealth(', 'Future<int> syncHealthRenamed('),
     ]),
     ('P-18', 'a manifest component with no class behind it', [
         ('re', 'android/app/src/main/kotlin/com/track/app/TrackWidget.kt',
@@ -205,14 +207,6 @@ PROBES = [
     ('P-52', 'the new-DSL opt-out dropped from the Kotlin opt-out', [
         ('android/gradle.properties', 'android.newDsl=false', 'android.newDsl=true'),
     ]),
-    # P-53: the billing error translator must consume the federated `IAPError`, never a
-    # `BillingResponse`. This reintroduces the exact parameter type that made
-    # `:app:compileFlutterBuildDebug` fail while every text audit passed.
-    ('P-53', 'the purchase-error translator switches on BillingResponse again', [
-        ('lib/services/billing_service.dart',
-         'String? _messageFor(IAPError? error) {',
-         'String? _messageFor(BillingResponse? error) {'),
-    ]),
     ('P-21', 'a keep rule R8 needs removed', [
         ('re', 'android/app/proguard-rules.pro',
          r'-keep class com\.track\.app\.TrackWidgetReceiver \{ \*; \}',
@@ -225,12 +219,6 @@ PROBES = [
     ]),
     ('P-23', 'an AppState constructed outside the provider', [
         ('re', 'lib/screens/today_screen.dart', r'context\.read<AppState>\(\)', 'AppState()'),
-    ]),
-    ('P-24', 'a listener with nothing removing it', [
-        ('re', 'lib/state/app_state.dart', r'\n    billing\?\.removeListener\(_onBillingChanged\);', ''),
-    ]),
-    ('P-25', 'dispose removed from a class that subscribes', [
-        ('re', 'lib/state/app_state.dart', r'\n  void dispose\(\) \{', '\n  void disposeNotNeeded() {'),
     ]),
     # The two awaits now live inside the `essential` closure the start-up gate runs, so
     # the anchor carries that closure's indentation. Swapping them is still exactly the

@@ -13,12 +13,10 @@ import 'data/commitment_repository.dart';
 import 'data/entry_repository.dart';
 import 'data/focus_repository.dart';
 import 'screens/startup_gate.dart';
-import 'services/billing_service.dart';
 import 'services/haptics.dart';
 import 'services/focus_platform.dart';
 import 'services/health_service.dart';
 import 'services/notification_service.dart';
-import 'services/pro_analytics.dart';
 import 'services/screen_time_service.dart';
 import 'services/widget_bridge.dart';
 import 'state/app_startup.dart';
@@ -60,28 +58,10 @@ Future<void> main() async {
   final screenTime = ScreenTimeService();
   final widgetBridge = WidgetBridge();
 
-  // --- monetisation: Play Billing + the funnel it feeds ----------------------
-  // Nothing here can grant Pro on its own. `HttpPurchaseVerifier` asks the
-  // deployed `/billing/verify` backend, which validates the token with the Play
-  // Developer API; without a configured endpoint there is no verifier at all and
-  // purchases stay pending. See MONETIZATION.md §4.1 and ../billing_server/OPERATIONS.md.
-  final analytics = ProAnalytics(database);
-
-  // Verification is the only thing that can grant Pro. Production points at the
-  // deployed backend (`--dart-define=TRACK_VERIFY_URL=…`); with no URL
-  // configured, purchases are verified nowhere and Pro stays locked — which is
-  // the honest outcome, and the reason `HttpPurchaseVerifier` fails closed.
-  final billing = BillingService(
-    analytics: analytics,
-    // Null verifier when no endpoint is configured: `BillingService` then reports
-    // "nothing to ask" and Pro is not granted. A dev build may inject
-    // `LocalOnlyVerifier()` explicitly; it throws in release builds.
-    verifier: AppEnvironment.hasVerifyBackend
-        ? HttpPurchaseVerifier(endpoint: Uri.parse(AppEnvironment.verifyUrl), timeout: AppEnvironment.verifyTimeout)
-        : null,
-    packageName: _packageName,
-    environmentLabel: kReleaseMode ? 'production' : 'debug',
-  );
+  // Track Pro is a free release (see MONETIZATION.md): there is no billing
+  // service, no purchase verification and no funnel analytics to construct here.
+  // The archived billing implementation lives in `billing_server/` and no build
+  // connects to it.
 
   // Probe the native haptics channel off the critical path, so the very first
   // tap is instant instead of paying for the probe.
@@ -95,8 +75,6 @@ Future<void> main() async {
     screenTime: screenTime,
     notifications: notifications,
     widgetBridge: widgetBridge,
-    billing: billing,
-    analytics: analytics,
     packageName: _packageName,
   );
 
@@ -136,18 +114,9 @@ Future<void> main() async {
     // interface is up, so a store that is not installed, a revoked permission or a
     // widget host that refuses the snapshot costs the feature and never the launch.
     background: () async {
-      // Billing last, and never blocking the first frame: the cached entitlement
-      // has already painted the correct tier.
-      try {
-        await billing.init(cached: state.entitlement);
-        await state.reconcileEntitlement();
-      } catch (error) {
-        state.recordStartupIssue('Billing', shortErrorText(error));
-      }
-
-      // One scheduler for all three reminders, honouring tier *and* the switches
-      // in Settings — scheduling straight from here would ignore a user who turned
-      // the daily check-in off.
+      // One scheduler for every reminder, honouring the switches in Settings —
+      // scheduling straight from here would ignore a user who turned the daily
+      // check-in off.
       try {
         await state.syncReminders();
         await widgetBridge.writeSnapshot(state);
@@ -160,10 +129,10 @@ Future<void> main() async {
       try {
         await state.refreshHealthPermission();
         // Only merges what the user has already granted; the permission sheet is
-        // opened from Settings > Health Connect, deliberately. Pro-only: free users
-        // see the gate rather than a silent no-op.
-        if (state.canUseHealthSync && state.healthConnected) {
+        // opened from Settings > Health Connect, deliberately.
+        if (state.healthConnected) {
           await state.syncHealth();
+          // A merge can change a streak's at-risk state: re-evaluate the saver.
           await notifications.syncStreakSaver(state);
         }
       } catch (error) {
@@ -190,14 +159,14 @@ Future<void> main() async {
   // release build `debugPrint` reaches logcat and nobody's phone has a logcat.
   installErrorRecording(state);
 
-  // A release build that is misconfigured (no verification backend, non-HTTPS
-  // policy URLs) is a build-time problem, and the app's job here is only to not be
-  // silent about it: the list is logged, and Settings → Diagnostics shows the same
-  // list to whoever is looking. What this is NOT is a hard failure — a build with
-  // no `TRACK_VERIFY_URL` is a legitimate free build, and crashing on a user's
-  // phone for the operator's omission would be the worse bug. The gate that does
-  // fail a build is `tools/release_gate.py` (structure/consistency rules, no
-  // knowledge of these flags) plus the CI release job's guard on the defines.
+  // A release build that is misconfigured (non-HTTPS policy URLs) is a build-time
+  // problem, and the app's job here is only to not be silent about it: the list is
+  // logged, and Settings → Diagnostics shows the same list to whoever is looking.
+  // What this is NOT is a hard failure — a build with no policy URLs falls back to
+  // the bundled in-app disclosure, and crashing on a user's phone for the
+  // operator's omission would be the worse bug. The gate that does fail a build
+  // is `tools/release_gate.py` (structure/consistency rules) plus the CI release
+  // job's guard on the defines.
   if (kReleaseMode) {
     final problems = AppEnvironment.validate();
     if (problems.isNotEmpty) {
@@ -205,8 +174,8 @@ Future<void> main() async {
     }
   }
 
-  // Resume hook: a subscription can expire, be refunded or be cancelled while the
-  // app is backgrounded, so entitlement is re-evaluated on every foreground.
+  // Resume hook: permissions can change while the app is backgrounded, so they
+  // are re-read on every foreground.
   final lifecycle = _TrackLifecycle(state);
   WidgetsBinding.instance.addObserver(lifecycle);
 
@@ -245,18 +214,16 @@ void installErrorRecording(AppState state) {
   ErrorWidget.builder = (details) => _InterfaceErrorPanel(state: state, details: details);
 }
 
-/// Application id, used for Play Billing queries and the manage-subscription
-/// deep link. Kept in one place so the overlay's `build.gradle` and the Dart side
-/// cannot drift apart.
+/// Application id, used for the store-listing deep link. Kept in one place so
+/// the app module's `build.gradle` and the Dart side cannot drift apart.
 const String _packageName = 'com.track.app';
 
 /// Root navigator key, used by the interface error fallback to pop back to the
 /// shell when a pushed route is the thing that failed to build.
 final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
 
-/// Foreground transitions are the only reliable moment to re-check a
-/// subscription: Android can suspend the process mid-trial and Play will not
-/// push anything until the app asks.
+/// Foreground transitions are the moment permissions are re-read: Android can
+/// revoke Usage Access or Health Connect while the process is suspended.
 class _TrackLifecycle with WidgetsBindingObserver {
   _TrackLifecycle(this.state);
 

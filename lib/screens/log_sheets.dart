@@ -10,20 +10,6 @@ import '../state/app_state.dart';
 import '../util/day_key.dart';
 import '../util/format.dart';
 import '../widgets/glass.dart';
-import 'paywall_screen.dart';
-
-/// The soft prompt, deferred behind the toast.
-///
-/// It only ever fires when the user has real value to lose (a 7-day streak, or a
-/// tracker ceiling they just walked into) and never more than once a fortnight —
-/// all of that logic lives in `maybeShowSoftPrompt`. Deferring by a beat matters:
-/// interrupting the confirmation the user just earned reads as a bait-and-switch,
-/// while asking 900ms later reads as a suggestion.
-void nudgeProIfDue(BuildContext context, AppState state) {
-  Future<void>.delayed(const Duration(milliseconds: 900), () {
-    if (context.mounted) maybeShowSoftPrompt(context, state);
-  });
-}
 
 /// A tiny in-app toast so every log gives visual confirmation (paired with a
 /// real haptic on device) without pulling in a package.
@@ -58,7 +44,6 @@ Widget _sheetAction({
   required Color color,
   required bool Function() write,
   required String success,
-  VoidCallback? after,
 }) {
   return SubmitOnce(
     onSubmit: () async {
@@ -69,7 +54,6 @@ Widget _sheetAction({
       }
       Navigator.of(context).pop();
       showTrackToast(context, success);
-      after?.call();
       return true;
     },
     builder: (context, submit) => TrackFilledButton(label: label, color: color, onTap: submit),
@@ -200,8 +184,6 @@ Future<void> openLogSheet(BuildContext context, Tracker t) async {
             // can see. No write is claimed that has not already happened.
             write: () => true,
             success: 'Habits saved · ${state.habits.where((h) => h.done).length}/${state.habits.length}',
-            // The habit loop is where a 7-day streak becomes worth protecting.
-            after: () => nudgeProIfDue(context, state),
           ),
           TrackTintedButton(label: 'Cancel', onTap: () => Navigator.of(context).pop()),
         ],
@@ -323,8 +305,6 @@ Future<void> openLogSheet(BuildContext context, Tracker t) async {
             color: t.accent,
             write: () => state.log(t.id, value.value),
             success: '${t.name} logged · ${fmtValue(t, value.value)}',
-            // Hitting the ceiling is the moment the ask is most concrete.
-            after: () => nudgeProIfDue(context, state),
           ),
           TrackTintedButton(label: 'Cancel', onTap: () => Navigator.of(context).pop()),
         ],

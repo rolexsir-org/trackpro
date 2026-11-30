@@ -39,10 +39,10 @@ Track Pro is one calm place for the things you track every day: water, mood, sle
 
 • One dashboard, ten trackers. Log a value in seconds, or let Health Connect fill in steps, sleep and weight.
 • Commitments, not just habits. Define an outcome and a minimum, then record full / minimum / missed / rest. Momentum shows the run you are on, the patterns behind it, and a restart plan when you need one.
-• Focus Lock. Start a timed session, choose the apps to cover, and keep a visible timer with an end action. Free sessions cover three apps; Pro covers the whole list.
+• Focus Lock. Start a timed session, choose any apps to cover, and keep a visible timer with an end action.
 • A home-screen widget with today's rings and your streak.
 • Private by design. No account, no ads, no third-party analytics, no cloud sync. Your data stays in your phone's app-private storage. Export it as JSON or CSV at any time, and delete everything from Settings.
-• Pro: every tracker, full history, Health Connect sync, unlimited focus apps, profiles, schedules and patterns. 7 days free on the annual plan.
+• Everything included: every tracker, full history, Health Connect sync, unlimited focus apps, profiles, schedules and patterns. No subscription — the app is free.
 
 No ads. No tracking. Your data is yours.
 ```
@@ -52,9 +52,8 @@ No ads. No tracking. Your data is yours.
 
 **Do not claim the Wear tile** unless the `:wear` module is built and included.
 The only Wear code is `android_overlay/wear/TrackTileService.kt`, which is not
-in `android/settings.gradle.kts` and is not part of the build. The current
-`ProConfig` paywall copy says "widget with 3 rings + Wear tile" — either build
-the module or remove the claim before submitting.
+in `android/settings.gradle.kts` and is not part of the build — do not claim the
+tile in the listing.
 
 ## 4. "What's new" release notes (1.0.0)
 
@@ -66,7 +65,7 @@ Track Pro 1.0.0 — the first release.
 • Focus Lock with a visible timer and app covering.
 • Home-screen widget.
 • Private by design: no account, no ads, no third-party analytics. Export or delete your data at any time.
-• Pro: full history, Health Connect sync, unlimited focus apps, profiles, schedules and patterns. 7 days free on the annual plan.
+• Everything included: full history, Health Connect sync, unlimited focus apps, profiles, schedules and patterns. No subscription, no purchases — completely free.
 ```
 
 ## 5. Graphic assets (all missing)
@@ -85,9 +84,9 @@ Suggested phone screenshots (in order):
 1. Today dashboard — rings, habit queue, one-tap logging.
 2. Momentum — streak, 14-day strip, weekly review.
 3. Focus Lock — session timer, app list, covering panel.
-4. Insights — correlations and patterns (Pro).
+4. Insights — correlations, heatmaps and patterns.
 5. Home-screen widget — three rings + streak.
-6. Paywall — clear pricing, trial terms, manage/cancel link.
+6. Settings — export (JSON/CSV), Health Connect, reminders, privacy.
 
 ## 6. Content rating questionnaire (draft answers)
 
@@ -99,7 +98,7 @@ Suggested phone screenshots (in order):
 | Does the app contain controlled substances, alcohol or tobacco? | No |
 | Does the app contain gambling or simulated gambling? | No |
 | Does the app contain user-generated content shared with others? | No (no accounts, no sharing, no social features) |
-| Does the app have in-app purchases? | **Yes** — auto-renewing subscriptions and a one-time lifetime product |
+| Does the app have in-app purchases? | **No** — the app is completely free (no purchases, no subscriptions) |
 | Is the app a health/fitness app? | Yes — it stores health-related data on-device |
 | Does the app target children? | No (general audience; not designed for children) |
 
@@ -115,13 +114,13 @@ question to an answer. Summary:
 |---|---|
 | Does your app collect or share user data? | **Collect: no. Share: no.** Tracker data is created and stored on the device. |
 | Data types collected | None of the Play "personal data" categories. Health and fitness data is collected on-device, not transmitted. |
-| Is data encrypted in transit? | Yes — the only network call is the purchase-token verification to the developer's HTTPS backend. |
+| N/A — the app makes no developer-operated network call. |
 | Can users request deletion? | Yes — Settings → Delete all data. |
 | Health Connect data | Read-only steps, sleep, weight; no background read; never transmitted; user can revoke. |
 | Usage access data | Package names + timestamps processed on-device for Focus Lock; never transmitted; user can revoke. |
-| Purchase data | Purchase token + product id + package name sent to the developer's verification service for app functionality (service-provider processing). Declare under *App functionality* and be consistent with the privacy policy. |
+| Purchase data | None — the app has no purchases and no Play Billing integration. |
 | Ads | No ads SDK. |
-| Analytics | No third-party analytics SDK is integrated. `ProAnalytics` is a local SQLite table, not a network SDK. Platform components (Play services / Health Connect / Play Billing) may send their own SDK diagnostics to Google — not tracker data, and not suppressible from app code. Read `docs/PRIVACY_DATA_FLOW.md` §2 before filing this row. |
+| Analytics | No third-party analytics SDK is integrated. Platform components (Play services / the Health Connect client) may send their own SDK diagnostics to Google — not tracker data, and not suppressible from app code. Read `docs/PRIVACY_DATA_FLOW.md` §2 before filing this row. |
 | Crash reporting | None. |
 | Backup | `allowBackup=false`; tracker data is not copied to Android cloud backup. |
 
@@ -184,12 +183,9 @@ Subtype: `focus_session_detector` (already in `AndroidManifest.xml`).
 
 - The app has **no login**. Select "All functionality is available without
   special access."
-- Pro features require a subscription. Add a note for reviewers: "Pro can be
-  tested with a Play licence tester; the free tier includes any 5 trackers, 7 days
-  of history, the daily check-in reminder, the home-screen widget (1 ring) and
-  Focus Lock up to 3 apps."
-- If a reviewer asks for a test account, explain that there are no accounts and
-  provide a licence-tester purchase path.
+- Every feature is free — no subscription, no purchases, no licence-tester
+  path. If a reviewer asks how to reach a paid feature, explain that there are
+  none: the whole app is free and unlocked.
 
 ## 10. Pre-launch checklist
 
@@ -205,7 +201,7 @@ Subtype: `focus_session_detector` (already in `AndroidManifest.xml`).
 - [ ] Ads declaration: no ads.
 - [ ] News/COVID/financial/government: no.
 - [ ] Account deletion: no accounts.
-- [ ] Products and offers created; licence testers added.
+- [ ] In-app purchases answered "No" in the content rating questionnaire.
 - [ ] Closed testing track started (12+ testers, 14 continuous days for a
       personal account).
 - [ ] Pre-launch report reviewed; all issues fixed.
@@ -213,8 +209,8 @@ Subtype: `focus_session_detector` (already in `AndroidManifest.xml`).
 
 ## 11. Open decisions
 
-1. **Wear tile** — build the `:wear` module or remove the claim from
-   `ProConfig`, the paywall and this listing. Do not ship the claim as-is.
+1. **Wear tile** — build the `:wear` module before claiming it anywhere. Do not
+   ship the claim as-is.
 2. **Category** — Health & Fitness vs Productivity. Pick one and keep it; the
    listing copy above assumes Health & Fitness.
 3. **Support email / domain** — the app has no hosted site. Stand up a minimal

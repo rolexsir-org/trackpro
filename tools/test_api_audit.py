@@ -28,7 +28,7 @@ from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from static_audit import collect_declarations, strip_comments_and_strings  # noqa: E402
 
-# Members inherited from packages (drift, flutter_test, in_app_purchase). Listed by
+# Members inherited from packages (drift, flutter_test). Listed by
 # hand because a text scan cannot follow `extends`.
 INHERITED = {
     'TrackDao': {
@@ -46,7 +46,6 @@ INHERITED = {
         'close', 'transaction', 'allTables', 'customStatement', 'migration', 'batch',
     },
     'AppState': {'notifyListeners', 'dispose', 'addListener', 'removeListener', 'toString'},
-    'BillingService': {'dispose'},
 }
 
 # Receivers whose names map to a type without a declaration in the test file.
@@ -58,9 +57,6 @@ BY_NAME = {
     'db': 'TrackDatabase',
     'state': 'AppState',
     'app': 'AppState',
-    'billing': 'BillingService',
-    'service': 'BillingService',
-    'verifier': 'HttpPurchaseVerifier',
 }
 
 # Types whose members come from a package; member checks are skipped for them.
@@ -236,7 +232,7 @@ def scan(root):
 
         # 4. Statics on the app's constant holders, from any test.
         for holder in ['ProConfig', 'ProPlan', 'DefaultTrackers', 'TrackTheme', 'AppEnvironment',
-                       'ValueValidation', 'TrackDatabase', 'EntryRepository', 'Habit', 'PaywallTrigger']:
+                       'ValueValidation', 'TrackDatabase', 'EntryRepository', 'Habit']:
             members = declarations.get(holder)
             if not members:
                 continue

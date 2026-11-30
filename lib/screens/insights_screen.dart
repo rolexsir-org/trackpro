@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../config/pro_config.dart';
 import '../data/insights_engine.dart';
 import '../main.dart' show TrackTheme;
 import '../models/models.dart';
@@ -11,8 +10,6 @@ import '../widgets/glass.dart';
 import '../widgets/large_title_header.dart';
 import '../widgets/ios_tab_bar.dart';
 import '../widgets/mini_chart.dart';
-import '../widgets/pro_gate.dart';
-import 'paywall_screen.dart';
 
 /// The retention engine: streaks, milestones, and cross-tracker patterns that
 /// only exist because everything lives in one app.
@@ -29,8 +26,7 @@ class InsightsScreen extends StatelessWidget {
     final requiredBottomPadding = IosTabBar.scrollClearance(context);
     final scrollBottomPadding = requiredBottomPadding > 130 ? requiredBottomPadding : 130.0;
     // Requested window from the segmented control; the series in memory is the
-    // ceiling. `range` is already clamped to 'week' for free users by AppState, so
-    // this cannot expose paid depth.
+    // ceiling, so a chart never draws past its own data.
     final requested = switch (state.range) {
       'month' => 28,
       'quarter' => 90,
@@ -148,14 +144,14 @@ class InsightsScreen extends StatelessWidget {
                         ),
                   ],
                 ),
-              SectionLabel('Patterns we found', trailing: state.isPro ? null : const ProChip(compact: true)),
+              const SectionLabel('Patterns we found'),
               // Computed from the user's own rows by InsightsEngine. With too
               // little history this renders a progress line and stops — the app
               // does not fabricate a finding to fill the section.
               if (state.insights.isEmpty || state.insights.first.sampleDays == 0)
                 _InsufficientData(trackedDays: state.trackedDays, needed: InsightsEngine.minLoggedDaysForPatterns)
               else ...[
-                for (final i in state.insights.where((x) => !x.advanced).take(state.isPro ? 4 : 2))
+                for (final i in state.insights.where((x) => !x.advanced).take(4))
                   InsightCard(
                     emoji: i.emoji,
                     title: i.title,
@@ -163,39 +159,14 @@ class InsightsScreen extends StatelessWidget {
                     accent: TrackTheme.indigo,
                     accent2: TrackTheme.purple,
                   ),
-                if (!state.isPro)
-                  ProGate(
-                    locked: true,
-                    title: 'Cross-tracker patterns',
-                    body:
-                        'Pro compares sleep, mood, spending and steps against each other, '
-                        'and only where your own days support it.',
-                    onUnlock: () {
-                      state.analytics?.log('pro_gate_tapped', {'gate': 'insights_patterns'});
-                      showPaywall(context, trigger: PaywallTrigger.insightsLock);
-                    },
-                    child: Column(
-                      children: [
-                        for (final i in state.insights.where((x) => x.advanced).take(3))
-                          InsightCard(
-                            emoji: i.emoji,
-                            title: i.title,
-                            body: i.body,
-                            accent: TrackTheme.indigo,
-                            accent2: TrackTheme.purple,
-                          ),
-                      ],
-                    ),
-                  )
-                else
-                  for (final i in state.insights.where((x) => x.advanced).take(5))
-                    InsightCard(
-                      emoji: i.emoji,
-                      title: i.title,
-                      body: i.body,
-                      accent: TrackTheme.indigo,
-                      accent2: TrackTheme.purple,
-                    ),
+                for (final i in state.insights.where((x) => x.advanced).take(5))
+                  InsightCard(
+                    emoji: i.emoji,
+                    title: i.title,
+                    body: i.body,
+                    accent: TrackTheme.indigo,
+                    accent2: TrackTheme.purple,
+                  ),
               ],
               const SectionLabel('Mood vs sleep'),
               if (moodSleep.length < 4)
@@ -208,21 +179,8 @@ class InsightsScreen extends StatelessWidget {
                     ),
                   ],
                 )
-              else if (state.isPro)
-                _MoodSleepChart(points: moodSleep, dark: dark)
               else
-                ProGate(
-                  locked: true,
-                  title: 'Sleep and mood, day by day',
-                  body:
-                      'How your sleep and mood moved together across the ${moodSleep.length} days you logged both. '
-                      'Pro unlocks every cross-tracker chart.',
-                  onUnlock: () {
-                    state.analytics?.log('pro_gate_tapped', {'gate': 'correlation'});
-                    showPaywall(context, trigger: PaywallTrigger.insightsLock);
-                  },
-                  child: _MoodSleepChart(points: moodSleep, dark: dark, flat: true),
-                ),
+                _MoodSleepChart(points: moodSleep, dark: dark),
               const SectionLabel('Milestones'),
               Wrap(
                 spacing: 10,
@@ -383,17 +341,13 @@ class _RangeSegmented extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    // 90 days is the Pro range: it needs the deep history that Pro unlocks, so
-    // offering it to free users would be a broken promise anyway.
+    // Every range is available to everyone: Week, Month and the full 90-day
+    // window the repository holds.
     final options = [
       ['week', 'Week'],
       ['month', 'Month'],
       ['quarter', '90 days'],
     ];
-    // Month and 90 days are Pro windows: tapping them for a free user opens the
-    // paywall instead of quietly drawing 28 days of history that free should not
-    // see. The lock glyph warns before the tap, so it never feels like a trap.
-    const lockedRanges = {'month': 'range_month', 'quarter': 'range_quarter'};
     return Container(
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(color: TrackTheme.fill(dark), borderRadius: BorderRadius.circular(10)),
@@ -402,15 +356,7 @@ class _RangeSegmented extends StatelessWidget {
           for (final o in options)
             Expanded(
               child: GestureDetector(
-                onTap: () {
-                  final gate = lockedRanges[o[0]];
-                  if (gate != null && !state.isPro) {
-                    state.analytics?.log('pro_gate_tapped', {'gate': gate});
-                    showPaywall(context, trigger: PaywallTrigger.insightsLock);
-                    return;
-                  }
-                  state.setRange(o[0]);
-                },
+                onTap: () => state.setRange(o[0]),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 250),
                   curve: TrackTheme.easeOut,
@@ -428,34 +374,20 @@ class _RangeSegmented extends StatelessWidget {
                           ]
                         : null,
                   ),
-                  // Keep each third of the control independently bounded. A
-                  // lock beside a scaled "90 days" label used to overflow on
-                  // narrow Android devices; the icon now sits in its own slot
-                  // and the label can grow to two centered lines.
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: lockedRanges.containsKey(o[0]) && !state.isPro ? 14 : 5,
-                        ),
-                        child: Text(
-                          o[1],
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.15,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -.1,
-                            color: TrackTheme.label(dark),
-                          ),
-                        ),
-                      ),
-                      if (lockedRanges.containsKey(o[0]) && !state.isPro)
-                        Positioned(left: 5, child: Icon(Icons.lock, size: 10, color: TrackTheme.label3(dark))),
-                    ],
+                  // Keep each third of the control independently bounded: the
+                  // label can grow to two centered lines on narrow devices.
+                  child: Text(
+                    o[1],
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.15,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -.1,
+                      color: TrackTheme.label(dark),
+                    ),
                   ),
                 ),
               ),

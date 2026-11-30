@@ -276,15 +276,6 @@ class NotificationService {
     }
   }
 
-  /// Drops the Pro-only reminders when a subscription lapses. The daily check-in
-  /// deliberately survives: it is the habit loop, not the upsell — killing it
-  /// would cost more in retention than it could ever earn in revenue.
-  Future<void> cancelProOnly() async {
-    if (!_ready) return;
-    await _plugin.cancel(id: _streakSaverId);
-    await _plugin.cancel(id: _weeklyId);
-  }
-
   /// Cancels a single reminder. Used by the per-notification switches, so a user
   /// who turns off the streak saver keeps the daily check-in.
   Future<void> cancelCheckIn() async {

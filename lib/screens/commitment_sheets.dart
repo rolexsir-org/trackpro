@@ -13,7 +13,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/design_system.dart';
-import '../config/pro_config.dart';
 import '../data/commitment_templates.dart';
 import '../data/focus_engine.dart';
 import '../data/momentum.dart';
@@ -27,7 +26,6 @@ import 'focus_history_screen.dart';
 import 'focus_screen.dart';
 import 'focus_setup_sheets.dart';
 import 'log_sheets.dart';
-import 'paywall_screen.dart';
 import 'settings_screen.dart';
 
 /// Theme-aware stand-ins for the dark-only `Editorial` tokens these sheets used.
@@ -364,15 +362,13 @@ Future<void> showTemplatePicker(BuildContext context) async {
     title: 'Start a routine',
     subtitle: 'Pick a starter. You can change everything after.',
     accent: Editorial.accent,
-    body: _TemplateBody(canAdd: state.canAddCommitment()),
+    body: const _TemplateBody(),
     actions: const [],
   );
 }
 
 class _TemplateBody extends StatelessWidget {
-  const _TemplateBody({required this.canAdd});
-
-  final bool canAdd;
+  const _TemplateBody();
 
   @override
   Widget build(BuildContext context) {
@@ -381,28 +377,6 @@ class _TemplateBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (!canAdd)
-          Container(
-            margin: const EdgeInsets.only(bottom: Editorial.s4),
-            padding: const EdgeInsets.all(Editorial.s4),
-            decoration: Editorial.card(border: Editorial.accent.withValues(alpha: .5)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Free runs ${ProConfig.freeCommitmentLimit} routines at once',
-                  style: Editorial.title.copyWith(fontSize: 16),
-                ),
-                const SizedBox(height: Editorial.s2),
-                Text(ProConfig.commitmentCeilingCopy, style: Editorial.caption),
-                const SizedBox(height: Editorial.s3),
-                TrackTintedButton(
-                  label: 'See Pro',
-                  onTap: () => showPaywall(context, trigger: PaywallTrigger.commitmentLimit),
-                ),
-              ],
-            ),
-          ),
         for (final category in categories) ...[
           Padding(
             padding: const EdgeInsets.only(top: Editorial.s2, bottom: Editorial.s2),
@@ -414,11 +388,6 @@ class _TemplateBody extends StatelessWidget {
               child: GestureDetector(
                 onTap: () async {
                   Haptics.selection();
-                  if (!state.canAddCommitment()) {
-                    state.analytics?.log('pro_gate_tapped', {'gate': 'commitment_limit'});
-                    unawaited(showPaywall(context, trigger: PaywallTrigger.commitmentLimit));
-                    return;
-                  }
                   await state.addCommitmentFromTemplate(t);
                   if (context.mounted) Navigator.of(context).pop();
                 },

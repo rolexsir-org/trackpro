@@ -72,7 +72,7 @@ class WidgetBridge {
     final top =
         (trackers.where((t) => t.id != 'period' && t.id != 'weight').toList()
               ..sort((a, b) => ringPct(b, state.today(b.id)).compareTo(ringPct(a, state.today(a.id)))))
-            .take(state.widgetRingCount) // 1 ring free, 3 with Pro
+            .take(3)
             .toList();
 
     // The commitment queue is the product now, so the widget leads with it: how
@@ -95,10 +95,6 @@ class WidgetBridge {
                 ? 'All commitments logged today'
                 : '$openCommitments commitment${openCommitments == 1 ? '' : 's'} still open today')
           : _summary(state),
-      // The widget draws a small lock hint from this instead of an empty slot,
-      // so the home screen quietly sells Pro every time it is glanced at.
-      'pro': state.isPro,
-      'lockedRings': state.isPro ? 0 : 2,
       'rings': [
         for (final t in top)
           {

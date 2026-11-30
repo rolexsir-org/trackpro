@@ -3,18 +3,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:track/config/pro_config.dart';
 import 'package:track/data/commitment_repository.dart';
 import 'package:track/data/db/database.dart';
 import 'package:track/data/entry_repository.dart';
 import 'package:track/main.dart' show TrackTheme;
 import 'package:track/screens/commitment_sheets.dart';
 import 'package:track/screens/log_sheets.dart';
-import 'package:track/screens/paywall_screen.dart';
 import 'package:track/screens/settings_screen.dart';
 import 'package:track/screens/startup_gate.dart';
 import 'package:track/state/app_startup.dart';
 import 'package:track/state/app_state.dart';
+import 'package:track/widgets/dialogs.dart';
 import 'package:track/widgets/glass.dart';
 
 List<String> underlined(WidgetTester tester) {
@@ -68,7 +67,6 @@ void main() {
       await open('templates', () => showTemplatePicker(ctx));
       await open('explainer', () => showMomentumExplainer(ctx));
       await open('editor', () => showCommitmentEditor(ctx));
-      await open('paywall', () => showPaywall(ctx, trigger: PaywallTrigger.settings));
       showTrackToast(ctx, 'toast'); await tester.pump(const Duration(milliseconds: 200)); scan('toast');
       await tester.pump(const Duration(seconds: 4));
       expect(report, isEmpty,

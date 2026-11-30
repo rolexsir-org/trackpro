@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../config/pro_config.dart';
 import '../data/focus_engine.dart';
 import '../main.dart' show Pressable, TrackTheme;
 import '../models/focus_models.dart';
@@ -9,11 +8,9 @@ import '../state/app_state.dart';
 import '../util/format.dart';
 import '../widgets/glass.dart';
 import '../widgets/large_title_header.dart';
-import '../widgets/pro_gate.dart';
 import 'focus_profiles_screen.dart';
 import 'focus_screen.dart';
 import 'focus_setup_sheets.dart';
-import 'paywall_screen.dart';
 
 /// Focus history: what actually happened, session by session.
 ///
@@ -24,10 +21,8 @@ import 'paywall_screen.dart';
 /// typical start time is claimed. Below those thresholds the screen says what it is
 /// waiting for instead of printing a plausible-looking number.
 ///
-/// Free keeps the last [ProConfig.freeFocusHistorySessions] sessions. That is a
-/// reading limit, never a storage limit: every session is kept, exported and shown
-/// again the moment the tier changes. (And the session that just finished is always
-/// shown immediately to whoever ran it.)
+/// The whole record is shown: every session is kept and readable, and the session
+/// that just finished is always shown immediately to whoever ran it.
 IconData _historyModeIcon(FocusMode mode) => switch (mode) {
   FocusMode.standard => Icons.timer_outlined,
   FocusMode.blocking => Icons.block_outlined,
@@ -42,7 +37,7 @@ class FocusHistoryScreen extends StatelessWidget {
     final app = context.watch<AppState>();
     final dark = Theme.of(context).brightness == Brightness.dark;
     final stats = app.focusStats;
-    final visible = app.visibleFocusHistory;
+    final visible = app.focusHistory;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -116,19 +111,6 @@ class FocusHistoryScreen extends StatelessWidget {
                         )
                       else ...[
                         for (final session in visible) _SessionRow(session: session),
-                        if (app.hiddenFocusSessions > 0)
-                          ProLockedRow(
-                            title:
-                                '${app.hiddenFocusSessions} older session'
-                                '${app.hiddenFocusSessions == 1 ? '' : 's'} kept, not hidden',
-                            subtitle:
-                                'Your history is stored in full — free shows the last '
-                                '${ProConfig.freeFocusHistorySessions}. Pro reads the whole record and the '
-                                'patterns in it.',
-                            emoji: 'history',
-                            accent: TrackTheme.indigo,
-                            onTap: () => showPaywall(context, trigger: PaywallTrigger.focusAnalytics),
-                          ),
                       ],
                       const SizedBox(height: 18),
                       GlassList(
