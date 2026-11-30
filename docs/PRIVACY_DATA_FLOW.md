@@ -17,16 +17,13 @@ listed in §7 as explicitly **not** claimed.
 | Habit names and colours | Device SQLite (`app_settings.habits`) | User-authored |
 | Goals, tracker order, visibility, theme | Device SQLite | User-authored |
 | Height (optional, for BMI) | Device SQLite (`app_settings.profile.heightCm`) | Only used to compute BMI locally |
-| Entitlement (plan, expiry, token) | Device SQLite (`app_settings.pro.entitlement`) | Cached so a cold start shows the right tier |
-| Purchase records | Your billing service (`billing_server`) | package, product, purchase token, install id, verification state, expiry |
+| Legacy entitlement cache (only on devices upgraded from a 2026 billing build) | Device SQLite (`app_settings.pro.entitlement`) | Read by nothing, written by nothing, deleted only with "Delete all data"; kept so an upgrade never rewrites a user's database |
 | Notification schedules | OS (AndroidX WorkManager / alarm manager via the plugin) | Times and ids only |
 | Widget snapshot | Device `shared_preferences` (~600 bytes) | Today's rings + streak, read by the widget process |
 | Focus sessions | Device SQLite (`focus_sessions`), app-private | Mode, goal, both clocks, focus/paused ms, outcome, end reason, enforcement value, three counters, the covered package ids, the user's reflection |
 | Focus profiles / schedules | Device SQLite (`focus_profiles`, `focus_schedules`) | The user's own configuration: name, mode, length, app list, times and days |
 
-There is **no account, no sign-in, no user id, and no user profile**. "Install id"
-in the billing service is a random identifier generated on the device for purchase
-association; it is not derived from anything about the person.
+There is **no account, no sign-in, no user id, and no user profile**.
 
 ## 2. Where data goes
 
@@ -38,35 +35,27 @@ association; it is not derived from anything about the person.
 │        │                                                            │
 │  Health Connect (READ steps/sleep/weight) ──► daily rows            │
 └─────────────────────────────────────────────────────────────────────┘
-                     │
-                     │  only on a purchase attempt:
-                     │  {productId, purchaseToken, packageName, installId}
-                     ▼
-        ┌──────────────────────────────┐        ┌────────────────────┐
-        │  /billing/verify (your host) │───────►│  Google Play       │
-        │  audit-logged, token redacted│        │  Developer API     │
-        └──────────────────────────────┘        └────────────────────┘
-                     ▲
-                     │  RTDN (Pub/Sub): renewals, refunds, expiry
+
+        nothing leaves this box (no outbound developer-operated call exists)
 ```
 
 - **Health Connect is read-only.** The app never writes to it and never requests
   background read access.
-- **The billing service receives no tracker data, ever.** It receives a purchase
-  token and an opaque install id. There is no code path that could attach a
-  tracker value to a request.
+- **Since the 2026-11 free release, the app makes no developer-operated network
+  call at all.** The billing-era purchase-token call to `/billing/verify` was
+  removed with the purchase flow (`MONETIZATION.md` §2); the archived service
+  stays in `billing_server/`, not deployed, referenced by no active code path.
 - **No analytics, ads, crash-reporting or attribution SDK is integrated.** Nothing
-  in `pubspec.yaml` phones home; `ProAnalytics` is a *local* SQLite table of funnel
-  events (paywall views, plan selections) used to answer questions in this repo,
-  not a network SDK.
+  in `pubspec.yaml` phones home. The billing-era `ProAnalytics` local funnel
+  table was removed from the app; the schema still carries the legacy
+  `track_events` table so an upgrade never rewrites a user's database.
 
 ### Platform SDK telemetry — read this before answering the Data safety form
 
 The sentence above is about SDKs **we chose**. It is not a statement that the
 process never talks to Google, and it must not be filed as one.
 
-Google Play services, the Health Connect client and the Play Billing library are
-platform components. They ship their own transport layer (Clearcut / CCT), which
+Google Play services and the Health Connect client are platform components. They ship their own transport layer (Clearcut / CCT), which
 sends SDK diagnostics to `firebaselogging.googleapis.com`. That is visible in
 `adb logcat` as `TRuntime.CctTransportBackend`. It carries no tracker data, it is
 not ours, and app code cannot suppress it. The word "Firebase" in that hostname
@@ -89,9 +78,7 @@ claiming the process is silent.
 | Data | Retention |
 |---|---|
 | Tracker entries | Until the user deletes them. There is no automatic expiry and no server copy. |
-| Funnel events (local) | Local SQLite, deleted with "Delete all data" |
-| Purchase records (service) | Until you delete them. Recommended: keep while the entitlement can be disputed (refund window + 1 year), then purge. **Purge job not implemented — see §7.** |
-| Verification logs | One JSON line per verification, no token, no tracker data. Retention is your log platform's policy — set it, and say what it is here before you file Data safety. |
+| Legacy funnel/entitlement rows (billing-era builds) | Local SQLite, deleted with "Delete all data"; no longer written |
 
 ### Focus Lock specifically
 
@@ -108,7 +95,7 @@ nothing. There is no upload path for this data.
 | Control | Where | Behaviour |
 |---|---|---|
 | See what is stored | Settings → Diagnostics | Row counts by source ("Typed by you", "From Health Connect", "Sample data") |
-| Export everything | Settings → Export data | JSON (full event log + daily rows) and CSV, always free, never gated by the paywall |
+| Export everything | Settings → Export data | JSON (full event log + daily rows) and CSV, always free |
 | Delete everything | Settings → Delete all data | Confirmation dialog, then deletes entries, events and settings. **Nothing is recreated.** Tracker definitions remain so the app is still usable |
 | Remove only the samples | Settings → Remove sample data (only shown when sample rows exist) | Deletes rows with `source: 'demo'` and keeps everything the user logged |
 | Turn off reminders | Settings → Notifications | Persisted; reschedules immediately |
@@ -124,8 +111,8 @@ nothing. There is no upload path for this data.
 
 - all rows from `daily_entries` (every tracker, every source),
 - all rows from `events`,
-- all rows from `app_settings` — **including the cached entitlement** and the
-  habit list.
+- all rows from `app_settings` — **including the legacy entitlement cache** a
+  billing-era build may have written, and the habit list.
 
 It keeps: the tracker *definitions* table (unless
 `keepTrackerDefinitions: false` is passed programmatically).
@@ -139,9 +126,9 @@ Answer from this table, not from memory:
 
 | Play question | Answer |
 |---|---|
-| Does your app collect or share user data? | **Collect: no. Share: no.** Data is created and stored on the device. A purchase token is transmitted to your own service to validate a purchase — Play treats purchase data processed on the developer's behalf for app functionality as service-provider processing, not "sharing"; declare it under *App functionality* and be consistent in the privacy policy |
+| Does your app collect or share user data? | **Collect: no. Share: no.** Data is created and stored on the device, and the app makes no outbound developer-operated network call (the free release has no purchases, no billing backend) |
 | Data types collected | None of the Play "personal data" categories. Health and fitness data is **collected on device, not transmitted** |
-| Data encrypted in transit? | Yes for the one outbound call (HTTPS enforced by `AppEnvironment.validate()`); N/A otherwise |
+| Data encrypted in transit? | N/A — there is no outbound call to encrypt |
 | Data deletion request mechanism | In-app: Settings → Delete all data. Document the same path in the privacy policy |
 | Health Connect declaration | Steps, sleep, weight; read-only; foreground; user-initiated connect from Settings. Complete the Health Connect permissions declaration form in Play Console with this wording |
 | Ads / tracking | None |
@@ -157,15 +144,13 @@ Answer from this table, not from memory:
 - **No medical advice, no diagnosis, no fertility guarantee.** Cycle predictions are
   estimates from the user's own logged cycles and appear only after two real
   cycles.
-- **No retention-job implementation for service-side purchase records** — it is a
-  deployment task on your side, and until it exists you cannot claim a retention
-  period in the policy.
 
 ## 8. Required external work before you can publish a privacy policy
 
 1. Host the policy at a stable HTTPS URL you control. Set it as
    `--dart-define=TRACK_PRIVACY_URL=…` (and `TRACK_TERMS_URL=…`). A release build
-   without both is flagged by `AppEnvironment.validate()` and by the release gate.
+   without them falls back to the bundled in-app disclosures and is flagged by
+   `AppEnvironment.validate()` and by the release gate.
 2. Write the policy using this document as the source of truth — in particular the
    "no encryption at rest" and "data is not transmitted" statements, which are the
    two most likely places to accidentally overclaim.

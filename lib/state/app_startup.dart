@@ -87,10 +87,10 @@ class AppStartup extends ChangeNotifier {
   /// Any error, or a timeout, is fatal to start-up and shows the retry screen.
   final Future<void> Function() essential;
 
-  /// Work that must not be on the first frame's critical path: billing, entitlement
-  /// reconciliation, reminder sync, the widget snapshot, Health Connect and the
-  /// usage-stats pull. It runs **after** [StartupPhase.ready], so a store that is not
-  /// installed or a permission that was revoked costs the feature and not the app.
+  /// Work that must not be on the first frame's critical path: reminder sync, the
+  /// widget snapshot, Health Connect and the usage-stats pull. It runs **after**
+  /// [StartupPhase.ready], so a permission that was revoked or a widget host that
+  /// refused the snapshot costs the feature and not the app.
   final Future<void> Function()? background;
 
   /// How long the essential stage may take. Bounded because the alternative to a

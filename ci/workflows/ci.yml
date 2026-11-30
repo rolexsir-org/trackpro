@@ -131,24 +131,22 @@ jobs:
       - name: billing server test suite (Node 20)
         run: npm --prefix billing_server test
 
-      # The store build is only meaningful with the verification backend and the hosted
-      # policy pages compiled in. They arrive as secrets so that a fork's CI still
-      # builds (no secrets -> the build happens with Pro permanently locked, which is
-      # the honest fallback, and the warning below is what says so). A missing
-      # `TRACK_VERIFY_URL` cannot be detected after compilation, which is why this
-      # guard is here rather than in the artifact check.
+      # The free release compiles in only the hosted policy pages and the support
+      # address. They arrive as secrets so that a fork's CI still builds (no secrets
+      # -> the app falls back to the bundled in-app disclosures, and the warning
+      # below is what says so). The purchase-verification define the billing era
+      # needed here is gone with it — see MONETIZATION.md.
       - name: assert the release defines that change behaviour
         env:
-          TRACK_VERIFY_URL: ${{ secrets.TRACK_VERIFY_URL }}
           TRACK_TERMS_URL: ${{ secrets.TRACK_TERMS_URL }}
           TRACK_PRIVACY_URL: ${{ secrets.TRACK_PRIVACY_URL }}
         run: |
-          for v in TRACK_VERIFY_URL TRACK_TERMS_URL TRACK_PRIVACY_URL; do
+          for v in TRACK_TERMS_URL TRACK_PRIVACY_URL; do
             if [ -z "${!v:-}" ]; then
-              echo "::warning::$v is not set — this artifact can never grant Pro (fine for CI, fatal for Play)"
+              echo "::warning::$v is not set — the app falls back to the bundled in-app disclosures"
             fi
           done
-          for v in TRACK_VERIFY_URL TRACK_TERMS_URL TRACK_PRIVACY_URL; do
+          for v in TRACK_TERMS_URL TRACK_PRIVACY_URL; do
             u="${!v:-}"
             case "$u" in
               https://*) ;;
@@ -162,13 +160,11 @@ jobs:
 
       - name: flutter build apk --release
         env:
-          TRACK_VERIFY_URL: ${{ secrets.TRACK_VERIFY_URL }}
           TRACK_TERMS_URL: ${{ secrets.TRACK_TERMS_URL }}
           TRACK_PRIVACY_URL: ${{ secrets.TRACK_PRIVACY_URL }}
           TRACK_SUPPORT_EMAIL: ${{ secrets.TRACK_SUPPORT_EMAIL }}
         run: |
           defines=""
-          [ -n "$TRACK_VERIFY_URL" ]    && defines="$defines --dart-define=TRACK_VERIFY_URL=$TRACK_VERIFY_URL"
           [ -n "$TRACK_TERMS_URL" ]     && defines="$defines --dart-define=TRACK_TERMS_URL=$TRACK_TERMS_URL"
           [ -n "$TRACK_PRIVACY_URL" ]   && defines="$defines --dart-define=TRACK_PRIVACY_URL=$TRACK_PRIVACY_URL"
           [ -n "$TRACK_SUPPORT_EMAIL" ] && defines="$defines --dart-define=TRACK_SUPPORT_EMAIL=$TRACK_SUPPORT_EMAIL"
@@ -177,13 +173,11 @@ jobs:
 
       - name: flutter build appbundle --release
         env:
-          TRACK_VERIFY_URL: ${{ secrets.TRACK_VERIFY_URL }}
           TRACK_TERMS_URL: ${{ secrets.TRACK_TERMS_URL }}
           TRACK_PRIVACY_URL: ${{ secrets.TRACK_PRIVACY_URL }}
           TRACK_SUPPORT_EMAIL: ${{ secrets.TRACK_SUPPORT_EMAIL }}
         run: |
           defines=""
-          [ -n "$TRACK_VERIFY_URL" ]    && defines="$defines --dart-define=TRACK_VERIFY_URL=$TRACK_VERIFY_URL"
           [ -n "$TRACK_TERMS_URL" ]     && defines="$defines --dart-define=TRACK_TERMS_URL=$TRACK_TERMS_URL"
           [ -n "$TRACK_PRIVACY_URL" ]   && defines="$defines --dart-define=TRACK_PRIVACY_URL=$TRACK_PRIVACY_URL"
           [ -n "$TRACK_SUPPORT_EMAIL" ] && defines="$defines --dart-define=TRACK_SUPPORT_EMAIL=$TRACK_SUPPORT_EMAIL"

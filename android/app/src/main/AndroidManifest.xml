@@ -15,7 +15,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-permission android:name="com.android.vending.BILLING" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -154,9 +153,6 @@
         <!-- Health Connect is a separate system app on Android 13 and below: without
              this query the plugin cannot tell "not installed" from "not granted". -->
         <package android:name="com.google.android.apps.healthdata" />
-        <!-- Play Billing's own package, so in_app_purchase can report
-             "store unavailable" instead of throwing. -->
-        <package android:name="com.android.vending" />
         <!-- url_launcher: legal pages, manage-subscription link, support e-mail. -->
         <intent>
             <action android:name="android.intent.action.VIEW" />

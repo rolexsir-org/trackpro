@@ -3,19 +3,22 @@ import 'package:flutter/foundation.dart';
 /// Compile-time configuration — the single answer to "what kind of build is
 /// this?".
 ///
-/// Everything production-sensitive (the verification backend, legal URLs,
-/// support contact) is read from `--dart-define` here, so a release build cannot
-/// accidentally inherit a development behaviour, and there is exactly one place
-/// to audit before shipping.
+/// Everything deployment-sensitive (legal URLs, support contact) is read from
+/// `--dart-define` here, so a release build cannot accidentally inherit a
+/// development behaviour, and there is exactly one place to audit before
+/// shipping.
 ///
 /// Note what is **not** here any more: a demo-data switch. Synthetic history is
 /// no longer a build-time option at all — see `EntryRepository.bootstrap()`.
+/// Nor is a purchase-verification endpoint: Track Pro is a free release
+/// (see `MONETIZATION.md`), the billing code has been removed from the active
+/// app, and `billing_server/` is archived future infrastructure that no build
+/// connects to.
 ///
 /// Build examples:
 /// ```bash
 /// # release (the only supported production wiring)
 /// flutter build appbundle --release \
-///   --dart-define=TRACK_VERIFY_URL=https://billing.example.com/billing/verify \
 ///   --dart-define=TRACK_TERMS_URL=https://example.com/track/terms \
 ///   --dart-define=TRACK_PRIVACY_URL=https://example.com/track/privacy \
 ///   --dart-define=TRACK_SUPPORT_EMAIL=support@example.com
@@ -25,23 +28,6 @@ import 'package:flutter/foundation.dart';
 /// demo-data flag to pass: fixtures live in `test/`.
 class AppEnvironment {
   const AppEnvironment._();
-
-  // ------------------------------------------------------------ billing backend
-  static const String _verifyUrl = String.fromEnvironment('TRACK_VERIFY_URL');
-
-  /// Absolute URL of the purchase-verification endpoint. Empty means "no
-  /// backend configured", in which case the app **cannot** grant Pro: see
-  /// `BillingService` — verification fails closed.
-  static String get verifyUrl => _verifyUrl.trim();
-
-  static bool get hasVerifyBackend => verifyUrl.isNotEmpty;
-
-  static const int _verifyTimeoutMs = int.fromEnvironment('TRACK_VERIFY_TIMEOUT_MS', defaultValue: 10000);
-
-  /// How long to wait before a verification request counts as "could not ask"
-  /// rather than as a verdict. Bounded on purpose: this call sits behind the
-  /// paywall closing, and a hang must never look like a rejection.
-  static Duration get verifyTimeout => Duration(milliseconds: _verifyTimeoutMs <= 0 ? 10000 : _verifyTimeoutMs);
 
   // ------------------------------------------------------------------- legal
   static const String termsUrl = String.fromEnvironment('TRACK_TERMS_URL');
@@ -70,13 +56,10 @@ class AppEnvironment {
   /// the flags *before* the release build rather than inspecting the artifact.
   static List<String> validate() {
     final problems = <String>[];
-    if (kReleaseMode && !hasVerifyBackend) {
-      problems.add('No TRACK_VERIFY_URL: purchases cannot be verified, so Pro cannot be granted.');
-    }
     if (kReleaseMode && !hasHostedPolicies) {
       problems.add('No TRACK_TERMS_URL/TRACK_PRIVACY_URL: store review requires reachable policy pages.');
     }
-    for (final url in [verifyUrl, termsUrl, privacyUrl]) {
+    for (final url in [termsUrl, privacyUrl]) {
       if (url.isNotEmpty && !(url.startsWith('https://'))) {
         problems.add('Non-HTTPS URL in configuration: $url');
       }
@@ -86,13 +69,13 @@ class AppEnvironment {
 
   /// Release-tooling entry point: throw rather than ship a bad build.
   ///
-  /// Callers: `test/app_environment_test.dart` pins the contract (and P-12 of
-  /// `tools/release_gate.py` fails if that caller disappears), and the CI release
-  /// job guards the same flags with a shell check. No *runtime* path calls it, on
-  /// purpose: killing the app on a user's phone because the person who built it
-  /// omitted a flag is worse than the failure `validate()` describes — Pro stays
-  /// locked and everything else keeps working. A free build with no backend is a
-  /// supported configuration, so `main()` logs and continues.
+  /// Callers: `test/app_environment_test.dart` pins the contract (and the free-
+  /// release gate in `tools/release_gate.py` fails if that caller disappears),
+  /// and the CI release job guards the same flags with a shell check. No
+  /// *runtime* path calls it, on purpose: killing the app on a user's phone
+  /// because the person who built it omitted a flag is worse than the failure
+  /// `validate()` describes — policy links fall back to the bundled in-app
+  /// disclosure and everything else keeps working. `main()` logs and continues.
   static void assertNotMisconfigured() {
     final problems = validate();
     if (problems.isNotEmpty) {

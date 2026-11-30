@@ -165,7 +165,11 @@ def main():
                 problems.append((path, f'state.{member}', 'AppState has no such member'))
 
     # 2. Static access on the app's own constant holders.
-    for holder in ['TrackTheme', 'ProConfig', 'ProPlan', 'PaywallTrigger', 'DefaultTrackers',
+    # The billing-era holders (ProConfig/ProPlan/PaywallTrigger) were deleted with the
+    # 2026-11 free release; a holder that does not exist is skipped, so leaving their
+    # names here would be harmless — but they are gone on purpose, and the audit
+    # should not look like they might come back. See MONETIZATION.md.
+    for holder in ['TrackTheme', 'DefaultTrackers',
                    'ValueValidation', 'TrackColors', 'MetricKind', 'Haptics', 'AppEnvironment',
                    'FocusEngine', 'FocusStats']:
         members = declarations.get(holder)

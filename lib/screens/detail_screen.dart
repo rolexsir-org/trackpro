@@ -3,18 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../config/pro_config.dart';
 import '../data/entry_repository.dart';
 import '../main.dart' show TrackTheme;
 import '../widgets/glass.dart';
+import '../widgets/dialogs.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../util/day_key.dart';
 import '../util/format.dart';
 import '../widgets/large_title_header.dart';
 import '../widgets/mini_chart.dart';
-import '../widgets/pro_gate.dart';
-import 'paywall_screen.dart';
 import '../widgets/progress_ring.dart';
 import 'log_sheets.dart';
 
@@ -185,27 +183,20 @@ class DetailScreen extends StatelessWidget {
                     ..._extra(context, state, t),
                     SectionLabel(
                       'History',
-                      trailing: state.isPro
-                          ? Text(
-                              '${state.historyWindow} days',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: TrackTheme.label3(dark),
-                              ),
-                            )
-                          : const ProChip(compact: true),
+                      trailing: Text(
+                        '${state.days} days',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: TrackTheme.label3(dark),
+                        ),
+                      ),
                     ),
                     _HistorySection(
                       tracker: t,
-                      // Free sees the last 7 days — the window that carries the habit.
-                      // Pro sees everything back to the first logged day.
-                      limit: state.isPro ? state.historyWindow : ProConfig.freeHistoryDays,
-                      isPro: state.isPro,
-                      onLockedTap: () {
-                        state.analytics?.log('pro_gate_tapped', {'gate': 'history', 'tracker': t.id});
-                        showPaywall(context, trigger: PaywallTrigger.historyLock);
-                      },
+                      // The full window the repository holds — every logged day,
+                      // back to the first one in the loaded range.
+                      limit: state.days,
                     ),
                     const SizedBox(height: 12),
                     InsightCard(
@@ -278,10 +269,7 @@ class DetailScreen extends StatelessWidget {
             if (m > 0) m,
         ];
         return [
-          SectionLabel(
-            state.isPro ? '5-week heatmap' : 'This week\'s heatmap',
-            trailing: state.isPro ? null : const ProChip(compact: true),
-          ),
+          const SectionLabel('5-week heatmap'),
           _Card(
             child: Column(
               children: [
@@ -289,7 +277,7 @@ class DetailScreen extends StatelessWidget {
                   spacing: 5,
                   runSpacing: 5,
                   children: [
-                    for (final m in moodHistory.reversed.take(state.isPro ? 35 : state.historyWindow).toList().reversed)
+                    for (final m in moodHistory.reversed.take(35).toList().reversed)
                       Container(
                         width: 40,
                         height: 40,
@@ -309,7 +297,7 @@ class DetailScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      state.isPro ? '5 weeks ago' : '${state.historyWindow} days ago',
+                      '5 weeks ago',
                       style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: TrackTheme.label3(dark)),
                     ),
                     Text(
@@ -326,16 +314,6 @@ class DetailScreen extends StatelessWidget {
               ],
             ),
           ),
-          if (!state.isPro) ...[
-            const SizedBox(height: 10),
-            ProCtaButton(
-              label: 'Unlock 5 weeks of mood',
-              onTap: () {
-                state.analytics?.log('pro_gate_tapped', {'gate': 'mood_heatmap'});
-                showPaywall(context, trigger: PaywallTrigger.historyLock);
-              },
-            ),
-          ],
           const SectionLabel('Distribution'),
           if (logged.isEmpty)
             const _NoData(
@@ -770,12 +748,10 @@ class DetailScreen extends StatelessWidget {
 
       case 'weight':
       default:
-        final full = state.historyOf('weight');
-        // Free draws the same chart over the free window only. The line is the
-        // Pro axis here (history), so the *values* are never hidden — the depth is.
-        // Through `series()`: on a shorter-than-expected cache the free window is
-        // simply shorter, instead of a RangeError out of `sublist`.
-        final series = state.isPro ? full : state.series('weight', ProConfig.freeHistoryDays);
+        // The whole series the repository holds, drawn end to end. Through
+        // `historyOf()`: on a shorter-than-expected cache the chart is simply
+        // shorter, instead of a RangeError out of `sublist`.
+        final series = state.historyOf('weight');
         final weights = [
           for (final v in series)
             if (v > 0) v,
@@ -785,9 +761,7 @@ class DetailScreen extends StatelessWidget {
         final spanDays = firstIndex < 0 ? 0 : series.length - 1 - firstIndex;
         return [
           SectionLabel(
-            state.isPro
-                ? (change == null ? 'Trend' : 'Trend over ${weights.length} weigh-ins')
-                : 'Last ${ProConfig.freeHistoryDays} days',
+            change == null ? 'Trend' : 'Trend over ${weights.length} weigh-ins',
             trailing: change == null
                 ? null
                 : Text(
@@ -806,17 +780,6 @@ class DetailScreen extends StatelessWidget {
           else
             _Card(
               child: TrendLine(values: series, colorA: t.accent, colorB: t.accent2),
-            ),
-          if (!state.isPro)
-            ProLockedRow(
-              title: 'Trends need history',
-              subtitle: 'Every weigh-in you have ever logged, drawn end to end',
-              emoji: 'trend',
-              accent: t.accent,
-              onTap: () {
-                state.analytics?.log('pro_gate_tapped', {'gate': 'weight_trend'});
-                showPaywall(context, trigger: PaywallTrigger.historyLock);
-              },
             ),
           const SectionLabel('Latest'),
           Row(
@@ -1355,12 +1318,10 @@ class _HistoryRow extends StatelessWidget {
 /// 3. A read failure was invisible: the list simply looked empty. The empty state and the
 ///    failure state are now different, and only one of them says "nothing logged yet".
 class _HistorySection extends StatefulWidget {
-  const _HistorySection({required this.tracker, required this.limit, required this.isPro, required this.onLockedTap});
+  const _HistorySection({required this.tracker, required this.limit});
 
   final Tracker tracker;
   final int limit;
-  final bool isPro;
-  final VoidCallback onLockedTap;
 
   @override
   State<_HistorySection> createState() => _HistorySectionState();
@@ -1457,14 +1418,6 @@ class _HistorySectionState extends State<_HistorySection> {
             isToday: row.day == dayKey(DateTime.now()),
             source: row.source,
             onTap: () => _open(row),
-          ),
-        if (!widget.isPro)
-          ProLockedRow(
-            title: 'Older entries are kept, not deleted',
-            subtitle: 'Pro reveals your whole history plus 90-day trends',
-            emoji: 'calendar',
-            accent: t.accent,
-            onTap: widget.onLockedTap,
           ),
       ],
     );

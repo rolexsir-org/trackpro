@@ -140,7 +140,7 @@ void main() {
           await state.load();
         },
         background: () async {
-          throw StateError('the billing store is not installed');
+          throw StateError('the widget host is not installed');
         },
       );
 
@@ -148,7 +148,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(startup.phase, StartupPhase.ready);
-      expect(state.startupIssues.join(' '), contains('the billing store is not installed'));
+      expect(state.startupIssues.join(' '), contains('the widget host is not installed'));
     });
   });
 

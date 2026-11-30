@@ -323,52 +323,150 @@ def c_backup():
 
 
 # ======================================================================================
-# P-10 .. P-17 — the billing seam must fail closed
+# F-01 .. F-08 — the free release: every feature open, no purchase surface
 # ======================================================================================
+# The 2026-11 free release removed monetization from the active app. The billing
+# seam these checks used to police is gone; what must stay gone is policed here
+# instead. A regression that reintroduces a tier — even one that compiles — fires
+# one of these checks. The archived billing infrastructure lives in
+# `billing_server/` (kept deliberately) and no active code path reads it.
 
-@check('P-10', 'an entitlement needs a server verdict before it grants anything',
-       'The whole paywall rests on one predicate. It is the cheapest check in this file and the '
-       'most expensive thing to lose: without it a forged local claim is Pro.')
-def c_fail_closed():
-    out = require('lib/config/pro_config.dart', 'if (!verified) return false;',
-                  'the fail-closed rule inside `Entitlement.active`')
-    out += require('lib/config/pro_config.dart', 'if (pending) return false;',
-                   'the rule that a pending purchase is not a paid one')
-    return out
+_BILLING_CODE_PATTERNS = [
+    (r'\bin_app_purchase\b', 'a Play Billing import or dependency'),
+    (r'\bBillingService\b|\bPurchaseVerifier\b|\bVerifyResult\b', 'a billing service type'),
+    (r'\bEntitlement\b|\bapplyEntitlement\b|\bisPro\b', 'the entitlement predicate'),
+    (r'\bProConfig\b|\bProAnalytics\b', 'a monetization config or funnel type'),
+    (r'\bshowPaywall\b|\bPaywallScreen\b|\bPaywallTrigger\b', 'a paywall surface'),
+    (r'\bProGate\b|\bProChip\b|\bProLockedRow\b|\bProCtaButton\b|\bProUsageMeter\b|\bProPalette\b',
+     'a premium gate widget'),
+]
+
+_FREE_LIMIT_SYMBOLS = [
+    'freeTrackerLimit', 'freeHistoryDays', 'freeBlockedApps', 'freeCommitmentLimit',
+    'freeFocusHistorySessions',
+    'canAddTracker', 'atTrackerLimit', 'historyWindow', 'isHistoryLocked',
+    'canUseHealthSync', 'canUseAdvancedInsights', 'canUseProNotifications',
+    'widgetRingCount', 'planStatusLine',
+    'canAddCommitment', 'canBlockMoreApps', 'canUseFocusProfiles', 'canUseFocusSchedules',
+    'canSeeFocusAnalytics', 'visibleFocusHistory', 'hiddenFocusSessions',
+    'purchaseAwaitingVerification', 'recheckPurchase', 'markSoftPromptShown',
+    'softPromptLastShown',
+]
+
+_PURCHASE_COPY = [
+    'Restore purchases',
+    'Manage subscription',
+    'free trial',
+    'Unlock with Pro',
+    'Upgrade to Pro',
+    'Unlock Premium',
+    'Confirming with Google Play',
+    'LIMIT REACHED',
+]
 
 
-@check('P-11', 'provisional entitlements are marked pending',
-       'A client-side "I own it" may paint the UI for a few seconds, but it has to be flagged '
-       'unproven so nothing downstream mistakes it for a receipt.')
-def c_provisional_pending():
-    rel = 'lib/config/pro_config.dart'
-    block = body_of(rel, 'static Entitlement provisional(')
-    if block is None:
-        return [f'{rel}: `Entitlement.provisional` is gone — restore and pending-purchase paths '
-                'have nowhere to express "claimed, not confirmed"']
+@check('F-01', 'the app declares no purchase SDK',
+       'Track Pro is a free release (MONETIZATION.md). A billing dependency in the manifest '
+       'pulls Play Billing into every install and is the first step of a monetization '
+       'regression; nothing in lib/ may import one either.')
+def c_no_billing_dependency():
     out = []
-    # Both grant branches (lifetime, subscription) must be marked. One occurrence would leave the
-    # other handing out `active` entitlements from nothing but a cache read.
-    n = block.count('pending: true')
-    if n < 2:
-        out.append(f'{rel}: `provisional()` marks {n} of its 2 grant branches `pending: true`, so '
-                   'a cache-only claim passes `active` and the fail-closed rule is bypassed by the '
-                   'object invented to represent uncertainty')
+    body = raw('pubspec.yaml')
+    if re.search(r'^\s*(in_app_purchase|in_app_purchase_android|in_app_purchase_platform_interface|'
+                 r'revenuecat|purchases_flutter)\s*:', body, re.M):
+        out.append('pubspec.yaml: a purchase SDK is declared as a dependency')
+    for rel in dart_rel('lib'):
+        if re.search(r"package:(in_app_purchase|revenuecat|purchases_flutter)", prose(rel)):
+            out.append(f'{rel}: imports a purchase SDK')
     return out
 
-@check('P-12', 'no verifier is wired except when a backend exists',
-       'The dev stub is only a dev stub while somebody chooses it. Wired silently into a release '
-       'build it removes the paywall from every install, and no test would notice.')
-def c_verifier_wiring():
-    out = require('lib/main.dart', 'AppEnvironment.hasVerifyBackend',
-                  'the switch that decides which verifier the app gets')
-    body = code('lib/main.dart')
-    if re.search(r'StaticProductVerifier\(|LocalOnlyVerifier\(', body) and 'hasVerifyBackend' not in body:
-        out.append('lib/main.dart: a stub verifier is constructed with no backend check in sight')
-    # `validate()` must have a runtime consumer, or the configuration errors this class exists to
-    # compute are thrown away; and `assertNotMisconfigured()` must have *some* caller, because its
-    # doc promises a release-script entry point. A function documented as "called by CI" that
-    # nothing calls is the same pattern that let `tools/release_gate.py` go missing unnoticed.
+
+@check('F-02', 'no entitlement or billing machinery compiles into the app',
+       'The free release has no entitlement object, no tier predicate and no billing service. '
+       'Any of these symbols under lib/ means the tier concept is back — even inverted, even '
+       'behind a constant, it is a gate.')
+def c_no_entitlement_symbols():
+    out = []
+    for rel in dart_rel('lib'):
+        body = code(rel)
+        for rx, why in _BILLING_CODE_PATTERNS:
+            m = re.search(rx, body)
+            if m:
+                out.append(f'{rel}: {why} (`{m.group(0)}`) is in the active app')
+    return out
+
+
+@check('F-03', 'no free-tier ceiling survives in the state layer',
+       'The 3-tracker/7-day history era ended. These were the gate getters and limits on '
+       '`AppState` and `ProConfig`; their return anywhere under lib/ is an artificial '
+       'restriction coming back.')
+def c_no_free_tier_limits():
+    out = []
+    for rel in dart_rel('lib'):
+        body = code(rel)
+        for sym in _FREE_LIMIT_SYMBOLS:
+            if re.search(rf'\b{sym}\b', body):
+                out.append(f'{rel}: the free-tier limit `{sym}` is referenced by active code')
+    return out
+
+
+@check('F-04', 'no purchase management surface in shipped copy',
+       'Settings and screens must not offer restore, subscription management, trials or '
+       'upgrade prompts — copy is a promise, and this copy promises a store the app does '
+       'not talk to.')
+def c_no_purchase_copy():
+    out = []
+    for rel in dart_rel('lib'):
+        body = prose(rel)
+        for s in _PURCHASE_COPY:
+            m = re.search(re.escape(s), body)
+            if m:
+                out.append(f'{rel}:{body[:m.start()].count(chr(10)) + 1}: purchase copy '
+                           f'`{s}` appears outside a comment')
+    return out
+
+
+@check('F-05', 'the widget snapshot carries no tier flags',
+       'The home-screen widget is the app on the user\'s least attentive screen. A `pro` or '
+       '`lockedRings` key in the snapshot is an upsell baked into the payload; the free '
+       'release draws every ring, unconditionally.')
+def c_widget_no_tier_flags():
+    out = []
+    # `prose()`, not `code()`: the payload keys *are* string literals, and `code()` blanks
+    # literal bodies — a `'pro': false` key would be invisible to it (P-02's lesson).
+    body = prose('lib/services/widget_bridge.dart')
+    if re.search(r"'pro'\s*:", body):
+        out.append('lib/services/widget_bridge.dart: the snapshot writes a `pro` tier flag')
+    if re.search(r'lockedRings', body):
+        out.append('lib/services/widget_bridge.dart: the snapshot writes a `lockedRings` upsell hint')
+    return out
+
+
+@check('F-06', 'no verification endpoint is configured anywhere in the build',
+       'The free release needs no billing server. `TRACK_VERIFY_URL` in a dart-define, an '
+       'AppEnvironment flag or the CI workflow means a network dependency for accessing '
+       'features — exactly what this release must not have.')
+def c_no_verify_endpoint():
+    out = []
+    for rel in dart_rel('lib'):
+        # `prose()`: a dart-define name only exists inside string literals, which `code()` blanks.
+        if re.search(r'TRACK_VERIFY_URL|hasVerifyBackend|HttpPurchaseVerifier|LocalOnlyVerifier', prose(rel)):
+            out.append(f'{rel}: a purchase-verification hook is referenced by active code')
+    ci = ROOT / '.github/workflows/ci.yml'
+    if ci.exists() and 'TRACK_VERIFY_URL' in ci.read_text(encoding='utf-8'):
+        out.append('.github/workflows/ci.yml: the release build still wires a verification endpoint')
+    defines = ROOT / 'release-defines.example.json'
+    if defines.exists() and 'TRACK_VERIFY_URL' in defines.read_text(encoding='utf-8'):
+        out.append('release-defines.example.json: documents a verification endpoint that no longer exists')
+    return out
+
+
+@check('F-07', 'the build-configuration guard stays wired',
+       '`AppEnvironment.validate()` and `assertNotMisconfigured()` still guard the policy-page '
+       'flags after the billing flags left. A guard everyone believes is running and nothing '
+       'calls is the same defect that let this repo\'s release gate go missing once.')
+def c_configuration_guard_wired():
+    out = []
     if 'AppEnvironment.validate()' not in '\n'.join(code(r) for r in dart_rel('lib')):
         out.append('lib/: nothing calls `AppEnvironment.validate()` — the configuration errors this '
                    'class exists to compute are never read')
@@ -379,104 +477,29 @@ def c_verifier_wiring():
         out.append('lib/config/app_environment.dart: `assertNotMisconfigured()` is documented as '
                    'the CI entry point and has no caller — pin it in a test or delete it; a '
                    'documented-but-unwired guard is worse than none, because it is trusted')
-    ci = ROOT / '.github/workflows/ci.yml'
-    if ci.exists() and 'TRACK_VERIFY_URL' not in ci.read_text(encoding='utf-8'):
-        out.append('.github/workflows/ci.yml: the release job builds without asserting the '
-                   'verification endpoint, so CI can produce a build that cannot grant Pro at all')
-    return out
-
-@check('P-13', 'the purchase flow acknowledges before it verifies',
-       'If verification runs first and the server is unreachable, the purchase is never '
-       'acknowledged and Google keeps re-offering a product the user already paid for.')
-def c_ack_order():
-    rel = 'lib/services/billing_service.dart'
-    body = raw(rel)
-    a = body.find('_iap.completePurchase')
-    v = body.find('await _verify(productId:')
-    if a < 0 or v < 0:
-        return [f'{rel}: the acknowledgement/verification pair this check orders is not both '
-                'present (`_iap.completePurchase`, `_verify(productId:`) — it cannot run on code '
-                'that renamed one, so fix the check and the note together, never the rule']
-    if a > v:
-        return [f'{rel}: `completePurchase` runs after verification (line '
-                f'{line_of(rel, "_iap.completePurchase")} vs {line_of(rel, "await _verify(productId:")}), '
-                'so a failed verification strands a paid purchase']
-    return []
-
-
-@check('P-14', 'receipts are never logged',
-       'A purchase token in a logcat dump or an analytics event is a transferable claim on '
-       'somebody else\'s subscription.')
-def c_tokens_not_logged():
-    out = []
-    for rel in ['lib/services/billing_service.dart', 'lib/config/pro_config.dart',
-                'lib/state/app_state.dart', 'lib/services/pro_analytics.dart']:
-        for i, ln in enumerate(raw(rel).split('\n'), 1):
-            s = ln.strip()
-            if s.startswith('//'):
-                continue
-            if re.search(r'(debugPrint|developer\.log|_analytics\??\.log|analytics\.log|print)\s*\(', s) \
-                    and re.search(r'purchaseToken|\btoken\b', s):
-                out.append(f'{rel}:{i}: a log statement names a token')
     return out
 
 
-@check('P-15', 'exactly one verifier seam',
-       'This repo shipped two `PurchaseVerifier` declarations in one file with different '
-       'signatures. Both looked used, neither matched the other, and nothing but reading caught '
-       'it — so the shape of the seam is checked textually.')
-def c_one_verifier_seam():
-    body = code('lib/services/billing_service.dart')
+@check('F-08', 'every feature is reachable without an entitlement',
+       'The unlock contract, pinned structurally: `AppState` still exposes the full read '
+       'surface the screens use (recordedDays, exportJson, exportCsv, focusHistory, insights) '
+       'and `syncHealth` no longer returns an entitlement refusal code.')
+def c_features_unlocked():
     out = []
-    decls = re.findall(r'^(?:abstract\s+|sealed\s+|interface\s+)?class PurchaseVerifier\b', body, re.M)
-    if len(decls) != 1:
-        out.append(f'lib/services/billing_service.dart: {len(decls)} declarations of '
-                   '`PurchaseVerifier` — exactly one is allowed, and a second always means a '
-                   'stale copy survived a rename')
-    if 'String signature' in body and 'signature' in body:
-        out.append('lib/services/billing_service.dart: the seam still carries a Play `signature` '
-                   'parameter, which in-app billing never hands the app — a server that "checks" '
-                   'it is checking a value this client invented')
-    return out
-
-
-@check('P-16', 'product ids are matched exactly, never fuzzily',
-       '`planForProduct` maps a store id to a plan. Substring matching there means an unknown id '
-       'can inherit a plan — including a lifetime one — and the receipt screen then lies about '
-       'what the user bought.')
-def c_exact_product_matching():
-    body = code('lib/config/pro_config.dart')
-    m = re.search(r'static ProPlan\? planForProduct\(String productId\) \{(.*?)\n  \}', body, re.S)
-    if not m:
-        return ['lib/config/pro_config.dart: `planForProduct` is not in a shape this check can '
-                'read; re-derive the rule rather than deleting it']
-    fn = m.group(1)
-    out = []
-    if re.search(r"\.contains\(\s*'", fn):
-        out.append('lib/config/pro_config.dart: planForProduct matches ids by substring — any id '
-                   'containing "lifetime" would be granted a lifetime plan')
-    if 'firstWhereOrNull' in fn:
-        out.append('lib/config/pro_config.dart: planForProduct uses `firstWhereOrNull`, which is '
-                   'not imported here — it lives in package:collection and that is only a '
-                   'transitive dependency, so this compiles nowhere')
-    return out
-
-
-@check('P-17', 'paywall copy matches the refund and trial rules that exist',
-       'Copy is a promise. "14-day no-questions refunds" promised a policy this app does not '
-       'grant, and "you will not be charged during the trial" sat next to a trial screen with no '
-       'way to cancel.')
-def c_copy_promise():
-    out = []
-    body = prose('lib/config/pro_config.dart')
-    if re.search(r'14-day no-questions', body):
-        out.append('lib/config/pro_config.dart: the app promises a refund window it does not '
-                   'grant; `docs/REFUND_PLAYBOOK.md` is the authority on what it can say')
-    if re.search(r'You will not be charged during the trial', body) \
-            and 'launchBillingProfile' not in code('lib/screens/paywall_screen.dart'):
-        out.append('lib/config/pro_config.dart: `trialTimeline` promises no charge during the '
-                   'trial while the trial screen offers no cancel path — either wire Play\'s '
-                   'subscription page there or stop making the promise')
+    body = code('lib/state/app_state.dart')
+    for needle, why in [
+        ('Future<List<RecordedDay>> recordedDays', 'the full history reader'),
+        ('Future<String> exportJson', 'the JSON export'),
+        ('Future<String> exportCsv', 'the CSV export'),
+        ('Future<int> syncHealth(', 'the Health Connect sync entry point'),
+        ('List<FocusSession> focusHistory', 'the full focus history'),
+        ('List<Insight> insights', 'the insights projection'),
+    ]:
+        if needle not in body:
+            out.append(f'lib/state/app_state.dart: {why} is missing — the free release\'s '
+                       'unlock contract depends on it')
+    if re.search(r'return\s+-2\s*;', body):
+        out.append('lib/state/app_state.dart: `syncHealth` still returns an entitlement refusal code (-2)')
     return out
 
 
@@ -653,38 +676,6 @@ def c_listener_symmetry():
         if added > removed:
             out.append(f'{rel}: {added} `addListener(` vs {removed} `removeListener(` — the '
                        'difference is a listener nobody can remove')
-    return out
-
-
-@check('P-25', 'the billing stream subscription is cancellable and guarded',
-       '`updates` is a broadcast stream that never ends. Held past dispose it keeps a dead '
-       'AppState alive and lets a late event mutate it, which in debug is an assertion and in '
-       'release is a zombie.')
-def c_billing_subscription_cancellable():
-    rel = 'lib/state/app_state.dart'
-    body = code(rel)
-    out = []
-    if re.search(r'updates\.listen\(', body) and 'StreamSubscription' not in body:
-        out.append(f'{rel}: the billing stream is listened to but the subscription is never held, '
-                   'so it can never be cancelled')
-    m = re.search(r'void dispose\(\) \{(.*?)\n  \}', body, re.S)
-    if 'updates.listen(' in body and not m:
-        return [f'{rel}: AppState subscribes to billing and to a ChangeNotifier but defines no '
-                'dispose() — both outlive the object that owns them']
-    if m:
-        d = m.group(1)
-        if '.cancel()' not in d:
-            out.append(f'{rel}: `dispose()` does not cancel the billing subscription')
-        if 'removeListener' not in d:
-            out.append(f'{rel}: `dispose()` does not remove the billing listener')
-        if 'super.dispose()' not in d:
-            out.append(f'{rel}: `dispose()` does not call `super.dispose()` — ChangeNotifier '
-                       'asserts it was disposed, so every later notifyListeners() throws')
-    if 'updates.listen(' in body and '_disposed' not in body:
-        out.append(f'{rel}: a stream callback mutates state with no `_disposed` guard')
-    if '_disposed = true' in body and not re.search(r'if \(_disposed\)', body):
-        out.append(f'{rel}: the disposed flag is set but never consulted before a late update '
-                   'touches state')
     return out
 
 
@@ -1286,35 +1277,6 @@ def c52():
         out.append('android/gradle.properties: suppresses `DeprecatedKotlinAndroidPlugin` '
                    'while built-in Kotlin is enabled. Nothing applies KGP on that path, so the '
                    'suppression only hides a future deprecation — remove it with the opt-out')
-    return out
-
-
-@check('P-53', 'Play purchase errors keep the federated IAPError shape',
-       '`PurchaseDetails.error` is an `IAPError`: its `code` is a String (\'purchase_error\') '
-       'and the Play `BillingResponse` reaches the app only as text — '
-       '`BillingResponse.toString()` in `error.message`. An earlier billing service switched '
-       'on a `BillingResponse?` parameter fed from `error?.code`: a type error every '
-       'name/arity audit in this repo passed and the first real Dart compile rejected, so '
-       '`:app:compileFlutterBuildDebug` failed with the cause buried in the flutter output '
-       '(docs/BUILD_TROUBLESHOOTING.md, "Resolution — 2026-10-22"). This check pins the two '
-       'text-visible halves of that shape: the translator takes the `IAPError` itself, and '
-       'nothing in the billing service declares a `BillingResponse` variable. It cannot see '
-       'types — `flutter analyze` remains the authority — but it can stop the exact line '
-       'from coming back.')
-def c53():
-    src = code('lib/services/billing_service.dart')
-    out = []
-    if not re.search(r'_messageFor\(\s*IAPError\?', src):
-        out.append('lib/services/billing_service.dart: `_messageFor` no longer takes the '
-                   '`IAPError`. It has to: `error.code` is a String (\'purchase_error\') and the '
-                   '`BillingResponse` only exists as text in `error.message`, so any narrower '
-                   'parameter — the `BillingResponse?` that used to sit there — is either a '
-                   'type error or a lie')
-    if re.search(r'\bBillingResponse\??\s+\w+\s*[,)=;]', src):
-        out.append('lib/services/billing_service.dart: declares a `BillingResponse` variable. '
-                   'Nothing the federated purchase API returns has that type; the only '
-                   '`BillingResponse` text in this file should be inside the '
-                   '\'BillingResponse.<name>\' string literals the translator matches on')
     return out
 
 

@@ -192,6 +192,11 @@ previous attempt at this build produced.
 
 ## 7. Resolution — 2026-10-22
 
+> Note (2026-11-29): the fix below is historical. The 2026-11 free release
+> removed `billing_service.dart` and the whole `in_app_purchase` dependency
+> (`MONETIZATION.md` §2), so this defect class cannot recur in the active app.
+> The lesson — a text audit cannot see a *type* error — stands.
+
 The failure in the screenshot is root-caused and fixed. It was a Dart **type**
 error — §5's "no static evidence" conclusion was wrong, and this section
 records why, so the same blind spot is not re-earned.
@@ -243,10 +248,12 @@ that `in_app_purchase_android` actually delivers in `error.message` —
 for the friendly-copy mapping; unmapped errors show the generic line rather
 than a raw enum name. `userCanceled` is not mapped: the plugin reports it as
 `PurchaseStatus.canceled`, so it never reaches that branch.
-`tools/release_gate.py` gained **P-53** ("Play purchase errors keep the
+`tools/release_gate.py` gained **P-53** at the time ("Play purchase errors keep the
 federated IAPError shape") and `tools/gate_probe.py` a probe that puts the
-`BillingResponse?` parameter back and requires P-53 to fire. The gate is now
-**53 checks, 0 problems**, and the probe fires and restores clean.
+`BillingResponse?` parameter back and requires the check to fire. (P-53 itself
+was removed with the 2026-11 free release, which deleted the billing service
+outright — `docs/PRODUCT_COHERENCE_REPORT.md` records it.) As of that release
+the gate is **51 checks, 0 problems**, and the probe fires and restores clean.
 
 **The warnings in the screenshot are unchanged by all of this.** Re-checked
 against pub.dev on 2026-10-22: `health` 13.3.2 is still the newest release,

@@ -191,9 +191,9 @@ class Events extends Table {
   TextColumn get meta => text().nullable()();
 }
 
-/// Every Play purchase we have seen, for support, refunds and reconciliation.
-/// The entitlement the UI reads is a fast KV cache; this table is the record of
-/// what actually happened, including the purchase token the server needs.
+/// Legacy record of Play purchases written by the removed billing feature
+/// (schemaVersion 4 keeps the table so existing installs migrate in place and
+/// lose nothing). The free release writes no rows here — see MONETIZATION.md.
 @DataClassName('PurchaseRow')
 class Purchases extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -695,65 +695,13 @@ class TrackDao extends DatabaseAccessor<TrackDatabase> with _$TrackDaoMixin {
   Future<void> setSetting(String key, String value) =>
       into(appSettings).insertOnConflictUpdate(AppSettingsCompanion.insert(key: key, value: value));
 
-  // ----------------------------------------------------- purchases & analytics
-  Future<void> recordPurchase({
-    required String productId,
-    required String purchaseToken,
-    required String status,
-    required DateTime purchasedAt,
-    DateTime? expiresAt,
-    bool autoRenew = false,
-    bool acknowledged = false,
-    bool serverVerified = false,
-    bool trial = false,
-    String? raw,
-  }) {
-    return into(purchases).insertOnConflictUpdate(
-      PurchasesCompanion.insert(
-        productId: productId,
-        purchaseToken: purchaseToken,
-        status: status,
-        purchasedAt: purchasedAt,
-        expiresAt: Value(expiresAt),
-        autoRenew: Value(autoRenew),
-        acknowledged: Value(acknowledged),
-        serverVerified: Value(serverVerified),
-        trial: Value(trial),
-        raw: Value(raw),
-      ),
-    );
-  }
-
-  Future<void> markPurchaseVerified(String purchaseToken, {required bool verified}) async {
-    await (update(
-      purchases,
-    )..where((p) => p.purchaseToken.equals(purchaseToken))).write(PurchasesCompanion(serverVerified: Value(verified)));
-  }
-
-  Future<List<PurchaseRow>> recentPurchases({int limit = 25}) =>
-      (select(purchases)
-            ..orderBy([(p) => OrderingTerm.desc(p.purchasedAt)])
-            ..limit(limit))
-          .get();
-
-  /// Funnel event (paywall views, trial starts…). Distinct name from `logEvent`
-  /// above, which writes *tracker* events — different table, different purpose.
-  Future<void> logTrackEvent(String name, [String? meta]) =>
-      into(trackEvents).insert(TrackEventsCompanion.insert(name: name, meta: Value(meta), at: DateTime.now()));
-
-  Future<List<EventCount>> eventCounts({int days = 30}) async {
-    final from = DateTime.now().subtract(Duration(days: days));
-    final count = trackEvents.id.count();
-    final rows =
-        await (selectOnly(trackEvents)
-              ..addColumns([trackEvents.name, count])
-              ..where(trackEvents.at.isBiggerOrEqualValue(from))
-              ..groupBy([trackEvents.name]))
-            .get();
-    return [for (final r in rows) EventCount(r.read(trackEvents.name) ?? '?', r.read(count) ?? 0)];
-  }
-
   // ------------------------------------------------- provenance & maintenance
+  // Note: the legacy `purchases` and `track_events` tables remain in the schema
+  // (schemaVersion 4) so an existing install upgrades in place with no migration
+  // and no data loss. The Dart-side purchase/funnel accessors were removed with
+  // the billing feature (see MONETIZATION.md); the tables are simply no longer
+  // written and keep whatever rows past versions stored.
+
   /// Rows per source, across both tables — the answer to "is any of this real?".
   /// Used by Settings → Diagnostics and by the release test that asserts a fresh
   /// production database contains no `demo` rows.
@@ -1008,13 +956,6 @@ class SourceCount {
     'demo' => 'Sample data (not yours)',
     _ => source,
   };
-}
-
-class EventCount {
-  const EventCount(this.name, this.count);
-
-  final String name;
-  final int count;
 }
 
 class CategorySum {
