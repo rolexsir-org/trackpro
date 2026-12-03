@@ -151,15 +151,7 @@ class InsightsScreen extends StatelessWidget {
               if (state.insights.isEmpty || state.insights.first.sampleDays == 0)
                 _InsufficientData(trackedDays: state.trackedDays, needed: InsightsEngine.minLoggedDaysForPatterns)
               else ...[
-                for (final i in state.insights.where((x) => !x.advanced).take(4))
-                  InsightCard(
-                    emoji: i.emoji,
-                    title: i.title,
-                    body: i.body,
-                    accent: TrackTheme.indigo,
-                    accent2: TrackTheme.purple,
-                  ),
-                for (final i in state.insights.where((x) => x.advanced).take(5))
+                for (final i in state.insights.take(9))
                   InsightCard(
                     emoji: i.emoji,
                     title: i.title,

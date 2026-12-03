@@ -9,7 +9,7 @@
     --bg:#0A0A0C; --panel:#141419; --line:rgba(255,255,255,.08);
     --label:#fff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.34);
     --blue:#007AFF; --indigo:#5856D6; --purple:#AF52DE; --green:#34C759;
-    --orange:#FF9500; --red:#FF3B30; --gold:#FFC53D;
+    --orange:#FF9500; --red:#FF3B30;
     --font: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
   }
   * { box-sizing:border-box; }
@@ -111,8 +111,6 @@
   .chips { display:flex; flex-wrap:wrap; gap:8px; }
   .chip { padding:9px 14px; border-radius:999px; background:rgba(120,120,128,.22);
       font-size:13.5px; font-weight:600; }
-  .chip.gold { background:linear-gradient(135deg,#FFD873,#FFA51F); color:#7A5200;
-      font-size:10.5px; letter-spacing:.4px; align-self:center; }
 
   .mode { border:1px solid transparent; border-radius:16px; padding:12px 14px; margin-bottom:8px;
       background:#1C1C1E; }
@@ -127,11 +125,6 @@
   .list { padding:12px 14px; }
   .list .row-head { display:flex; align-items:center; gap:8px; }
   .list .faint { margin:3px 0 0 22px; }
-  .pro { display:flex; gap:10px; align-items:flex-start; margin-top:8px;
-      border-color:rgba(255,197,61,.4); }
-  .pro strong { font-size:14px; }
-  .pro .faint { margin:4px 0 0; }
-  .pro.locked { margin-top:14px; }
   .field { background:rgba(120,120,128,.22); border-radius:11px; padding:11px 12px; font-size:15px; }
 
   .disclose { font-size:12.5px; line-height:1.5; color:var(--label2); margin:14px 0 0; }
@@ -182,7 +175,7 @@
     <span class="badge warn">not a screenshot — nothing was compiled or run</span>
     <span class="badge warn">figures are illustrative layout values, not measurements</span>
     <span class="badge">dark appearance only</span>
-    <span class="badge">generated 2026-10-19 12:50</span>
+    <span class="badge">generated 2026-12-03 08:32</span>
   </div>
   <p style="font-size:13.5px">
     The real preview of this feature is <code>flutter run</code> on a machine with the SDK and an
@@ -198,8 +191,8 @@
     <div class="phone">
       <div class="screen">
         <div class="bigtitle">
-          <h1>Good afternoon</h1>
-          <p>Monday, 19 October</p>
+          <h1>Good morning</h1>
+          <p>Thursday, 3 December</p>
         </div>
 
         <div class="card focus-card">
@@ -270,7 +263,7 @@
         <div class="status ok">
           <div class="status-head"><span class="dot" style="background:#34C759"></span>
             <strong>Blocking verified</strong></div>
-          <p>Blocking is working: this device is reporting the app you open, and selected apps are covered.</p>
+          <p>A selected app was detected and Track Pro launched its coverage panel. This remains best-effort: Android can always leave an app through Home or system controls.</p>
           <p class="row-accent" style="color:#34C759">3 apps selected ·
             2 detected opens</p>
         </div>
@@ -328,7 +321,7 @@
         <div class="status warn">
           <div class="status-head"><span class="dot" style="background:#FF9500"></span>
             <strong>Blocking set up, unconfirmed</strong></div>
-          <p>Blocking is running, but this device has not yet reported which app you opened, so Track Pro cannot confirm it is working.</p>
+          <p>The coverage service is running, but Track Pro has not yet seen Android accept a coverage-panel launch for a selected app, so it cannot confirm coverage is working.</p>
           <p class="row-accent" style="color:#FF9500">3 apps selected · 0 detected opens</p>
         </div>
 
@@ -386,7 +379,7 @@
             <span class="mode-name">App blocking</span>
             <span class="tick">●</span>
           </div>
-          <p class="mode-blurb">Covers the apps you pick while the session runs. It is best-effort, not a lock.</p>
+          <p class="mode-blurb">Requests a coverage panel for the apps you pick while the session runs. It is best-effort, not a lock.</p>
           <p class="mode-limit">ⓘ Needs Usage access and Display over other apps. It cannot stop an app launching, and pressing Home leaves a covered app.</p>
         </div>
 
@@ -396,7 +389,7 @@
             <span class="mode-name">Deep focus</span>
             
           </div>
-          <p class="mode-blurb">App covering with stricter rules: a smaller pause budget, and a press-and-hold to end.</p>
+          <p class="mode-blurb">Requested app coverage with stricter rules: a smaller pause budget, and a press-and-hold to end.</p>
           <p class="mode-limit">ⓘ Best-effort. It cannot cover the notification shade, system dialogs, or the Home and Recents buttons.</p>
         </div>
 
@@ -405,13 +398,6 @@
           <div class="row-head"><span>📵</span><strong>3 apps chosen</strong>
             <span class="spacer"></span><span class="chev">›</span></div>
           <p class="faint">Instagram, Reddit, YouTube</p>
-        </div>
-        <div class="card pro">
-          <span>🎯</span>
-          <div><strong>Cover the whole list</strong>
-            <p class="faint">Pro covers every app you open when you are avoiding work — free sessions
-              cover 3.</p></div>
-          <span class="chip gold">PRO</span>
         </div>
 
         <p class="label">WHAT IS THIS FOR?</p>
@@ -435,8 +421,7 @@
           leave this session.</p>
 
         <div class="btn filled indigo wide">Start with 3 apps covered</div>
-        <p class="fineprint">Track Pro never turns a permission on for you, and a permission never unlocks
-          anything paid.</p>
+        <p class="fineprint">Track Pro never turns a permission on for you.</p>
       </div>
     </div>
   </figure>
@@ -572,11 +557,10 @@
           
         </div>
 
-        <div class="card pro locked">
-          <span>📈</span>
-          <div><strong>16 older sessions kept, not hidden</strong>
-            <p class="faint">Your history is stored in full — free shows the last 7. Pro reads the whole
-              record and the patterns in it.</p></div>
+        <div class="card list">
+          <div class="row-head"><span>📈</span><strong>The whole record, kept in full</strong>
+            <span class="spacer"></span></div>
+          <p class="faint">Every finished session stays in history — none of them are held back.</p>
         </div>
 
         <p class="fineprint">Timing comes from the device's monotonic clock, not the wall clock, so

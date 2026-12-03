@@ -133,7 +133,6 @@ class TodayScreen extends StatelessWidget {
     }
     if (!context.mounted) return;
     final message = switch (written) {
-      -2 => 'Health sync is a Pro feature — nothing was read',
       -1 => 'Health Connect permission was not granted',
       0 =>
         state.healthConnected

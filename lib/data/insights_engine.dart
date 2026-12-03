@@ -15,7 +15,6 @@ class Insight {
     required this.title,
     required this.body,
     required this.sampleDays,
-    this.advanced = false,
     this.kind = InsightKind.summary,
   });
 
@@ -25,9 +24,6 @@ class Insight {
 
   /// How many days of real data back this statement.
   final int sampleDays;
-
-  /// True when this insight required Pro-depth analysis.
-  final bool advanced;
 
   final InsightKind kind;
 }
@@ -62,7 +58,6 @@ class InsightsEngine {
   static List<Insight> compute({
     required Map<String, List<double>> history,
     required List<Tracker> trackers,
-    required bool advanced,
     CycleStats? cycle,
   }) {
     final out = <Insight>[];
@@ -83,12 +78,10 @@ class InsightsEngine {
     out.addAll(_averages(history, trackers, loggedByTracker));
     out.add(_consistency(loggedByTracker, trackers, window));
 
-    if (advanced) {
-      out.addAll(_correlations(history, loggedByTracker));
-      out.addAll(_weekdayRhythms(history, trackers, loggedByTracker));
-      final trend = _weightTrend(history['weight'] ?? const <double>[], loggedByTracker['weight'] ?? const <bool>[]);
-      if (trend != null) out.add(trend);
-    }
+    out.addAll(_correlations(history, loggedByTracker));
+    out.addAll(_weekdayRhythms(history, trackers, loggedByTracker));
+    final trend = _weightTrend(history['weight'] ?? const <double>[], loggedByTracker['weight'] ?? const <bool>[]);
+    if (trend != null) out.add(trend);
 
     if (cycle != null && cycle.hasPrediction) {
       out.add(
@@ -98,7 +91,6 @@ class InsightsEngine {
           body: cycle.summary,
           sampleDays: cycle.cycleCount * cycle.averageLength.round(),
           kind: InsightKind.cycle,
-          advanced: false,
         ),
       );
     }
@@ -283,7 +275,6 @@ class InsightsEngine {
               '${positive ? 'higher' : 'lower'} ${_label(pair[1]).toLowerCase()} (r = ${r.toStringAsFixed(2)}). '
               'That is an association in your own data, not proof of cause.',
           sampleDays: n,
-          advanced: true,
           kind: InsightKind.correlation,
         ),
       );
@@ -328,7 +319,6 @@ class InsightsEngine {
               'on ${_weekdayName(minD)}s, across ${counts[maxD]} ${_weekdayName(maxD)}s and ${counts[minD]} '
               '${_weekdayName(minD)}s you logged.',
           sampleDays: counts.fold(0, (p, c) => p + c),
-          advanced: true,
           kind: InsightKind.rhythm,
         ),
       );
@@ -368,7 +358,6 @@ class InsightsEngine {
             'Across the $n days you weighed in, the trend is flat (${perWeek.toStringAsFixed(2)} kg/week). '
             'Weight fluctuates daily, so a flat line over weeks is a real result.',
         sampleDays: n,
-        advanced: true,
         kind: InsightKind.trend,
       );
     }
@@ -377,7 +366,6 @@ class InsightsEngine {
       title: 'Weight trend ${perWeek < 0 ? 'down' : 'up'} ${perWeek.abs().toStringAsFixed(2)} kg per week',
       body: 'Fitted across the $n days you actually weighed in — not an estimate for the days you skipped.',
       sampleDays: n,
-      advanced: true,
       kind: InsightKind.trend,
     );
   }

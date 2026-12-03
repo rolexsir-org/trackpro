@@ -400,7 +400,7 @@ class FocusRecovery {
   double get progress => session.plannedMs <= 0 ? 1 : (elapsedMs / session.plannedMs).clamp(0.0, 1.0).toDouble();
 }
 
-/// A reusable rule set: mode + duration + the apps to restrict. Pro.
+/// A reusable rule set: mode + duration + the apps to restrict.
 class FocusProfile {
   const FocusProfile({
     required this.id,
@@ -438,7 +438,7 @@ class FocusProfile {
   );
 }
 
-/// A recurring reminder to *start* a focus session. Pro.
+/// A recurring reminder to *start* a focus session.
 ///
 /// Note what this is and is not: it schedules a notification at the chosen time
 /// with a "Start now" action. It does **not** start enforcement silently. Two

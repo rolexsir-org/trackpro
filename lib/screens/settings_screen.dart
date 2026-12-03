@@ -179,7 +179,7 @@ class SettingsScreen extends StatelessWidget {
                   _NotifyRow(
                     title: 'Daily check-in',
                     subtitle:
-                        'Free · around 9:00 pm. Reminders are scheduled inexactly, so '
+                        'Around 9:00 pm. Reminders are scheduled inexactly, so '
                         'Android may deliver them a few minutes late — never early.',
                     value: state.notifyDaily,
                     onChanged: state.setNotifyDaily,
@@ -544,7 +544,7 @@ class SettingsScreen extends StatelessWidget {
                   GlassRow(
                     title: 'Terms & disclosures',
                     subtitle: AppEnvironment.hasHostedPolicies
-                        ? 'Subscription terms and product disclosures'
+                        ? 'Terms of service and product disclosures'
                         : 'In-app summary · no external URL configured in this build',
                     leading: const Icon(Icons.description_outlined, size: 18, color: TrackTheme.orange),
                     accent: const Color(0xFF8E8E93),

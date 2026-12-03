@@ -364,7 +364,7 @@ void main() {
       expect(repoV3.snapshotFor('run')!.fullDays, 1);
     });
 
-    test('the migration is not destructive: no table is dropped', () async {
+    test('the migration keeps every user table and drops only the removed billing tables', () async {
       final old = await openV2();
       addTearDown(old.close);
       await old.trackDao.series('water', days: 1); // trigger the upgrade
@@ -373,7 +373,12 @@ void main() {
           .customSelect("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name", readsFrom: {})
           .get();
       final names = tables.map((r) => r.read<String>('name')).toList();
-      expect(names, containsAll(<String>['tracker_rows', 'daily_entries', 'events', 'app_settings', 'purchases']));
+      expect(names, containsAll(<String>['tracker_rows', 'daily_entries', 'events', 'app_settings']));
+      // The v5 step drops the billing feature's tables and nothing else: every
+      // row the app still reads is untouched, and a table the app no longer
+      // has must not survive the upgrade either.
+      expect(names, isNot(contains('purchases')), reason: 'the removed purchases table is dropped in place');
+      expect(names, isNot(contains('track_events')), reason: 'the removed funnel table is dropped in place');
       expect(names, containsAll(<String>['commitment_rows', 'commitment_entries', 'commitment_pauses']));
     });
   });

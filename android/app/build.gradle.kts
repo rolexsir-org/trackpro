@@ -45,8 +45,8 @@ android {
 
     defaultConfig {
         // Permanent Play Store application id. Mirrored by `_packageName` in
-        // lib/main.dart (Play Billing queries + manage-subscription deep link);
-        // the two must never drift apart.
+        // lib/main.dart (store-listing deep link); the two must never drift
+        // apart.
         applicationId = "com.track.app"
         // 26, not flutter.minSdkVersion (21): Health Connect's client, the Compose
         // runtime Glance pulls in, and java.time all assume API 26+. A lower

@@ -193,8 +193,8 @@ previous attempt at this build produced.
 ## 7. Resolution — 2026-10-22
 
 > Note (2026-11-29): the fix below is historical. The 2026-11 free release
-> removed `billing_service.dart` and the whole `in_app_purchase` dependency
-> (`MONETIZATION.md` §2), so this defect class cannot recur in the active app.
+> removed `billing_service.dart` and the whole `in_app_purchase` dependency,
+> so this defect class cannot recur in the active app.
 > The lesson — a text audit cannot see a *type* error — stands.
 
 The failure in the screenshot is root-caused and fixed. It was a Dart **type**

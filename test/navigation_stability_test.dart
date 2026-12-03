@@ -102,7 +102,7 @@ void main() {
     });
 
     test('the insights engine survives an empty catalogue', () {
-      final insights = InsightsEngine.compute(history: const {}, trackers: const [], advanced: false);
+      final insights = InsightsEngine.compute(history: const {}, trackers: const []);
 
       expect(insights, isNotEmpty);
       expect(insights.first.sampleDays, 0);

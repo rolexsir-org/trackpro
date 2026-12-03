@@ -146,7 +146,7 @@ class AppState extends ChangeNotifier {
   ///
   /// A convenience for the two places that word a message differently for a connected
   /// device and an unconnected one — and the reason those places cannot say "permission
-  /// needed" to a free user, or "connected" after a revocation.
+  /// needed" to someone who already granted it, or "connected" after a revocation.
   bool get healthConnected => healthPermission == HealthPermissionState.granted;
 
   /// Whether Android is filling the Screen time tracker automatically right now.
@@ -546,9 +546,9 @@ class AppState extends ChangeNotifier {
   List<FocusAppInfo> focusApps = <FocusAppInfo>[];
 
   // ------------------------------------------------------------------- limits
-  // Every Focus Lock capability is included in the free release: profiles,
-  // schedules, the whole app list and the full session history are not gated,
-  // and no tier concept exists any more.
+  // Every Focus Lock capability is included: profiles, schedules, the whole
+  // app list and the full session history are all available, and no tier
+  // concept exists.
   // ------------------------------------------------------------- permissions
   /// Re-reads the device's grants. Never grants anything itself: enabling a
   /// permission is a user action in the OS, and treating it as anything else
@@ -1098,9 +1098,9 @@ class AppState extends ChangeNotifier {
     onboarded = (await repo.dao.getSetting('onboarded')) == '1';
 
     // Note what is deliberately NOT read here: the legacy `pro.entitlement` and
-    // `pro.softPromptShown` settings keys. The free release has no entitlement
-    // concept; a key left behind by a previous build is ignored, never deleted,
-    // so upgrading in place touches nothing the user stored.
+    // `pro.softPromptShown` settings keys. There is no entitlement concept; a
+    // key left behind by a previous build is ignored, never deleted, so
+    // upgrading in place touches nothing the user stored.
 
     // Health Connect's *last known* standing, from the database rather than memory.
     // Re-asked in the background on launch (`refreshHealthPermission`), because a
@@ -1219,6 +1219,10 @@ class AppState extends ChangeNotifier {
       sourceCounts = await repo.sourceCounts();
       hasAnyData = entryCount > 0;
       trackingSince = await repo.firstLoggedDate();
+      // Patterns and cycle stats come from the user's own rows, recomputed on
+      // every refresh so the Insights tab never shows a stale finding.
+      cycle = repo.cycleStats();
+      insights = InsightsEngine.compute(history: history, trackers: trackers, cycle: cycle);
       _refreshMomentum();
       notifyListeners();
       unawaited(_writeWidgetSnapshot());
@@ -1432,11 +1436,11 @@ class AppState extends ChangeNotifier {
   ];
 
   // ------------------------------------------------------- feature access
-  // Track Pro is a free release (see MONETIZATION.md): every feature is open to
-  // every user, so there is no entitlement object, no tier predicate and no
-  // ceiling. Trackers, history, insights, Health Connect, every reminder, all
-  // three widget rings and every Focus Lock capability are unconditional; the
-  // only limits left are the ones the platform or the data itself imposes.
+  // Every feature is open to every user: there is no entitlement object, no
+  // tier predicate and no ceiling. Trackers, history, insights, Health
+  // Connect, every reminder, all three widget rings and every Focus Lock
+  // capability are unconditional; the only limits left are the ones the
+  // platform or the data itself imposes.
 
   /// Notification set = user preference.
   ///
@@ -1480,8 +1484,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Public entry point for the post-launch wiring: schedules exactly the set the
-  /// user asked for, at the tier they are entitled to.
+  /// Public entry point for the post-launch wiring: schedules exactly the set
+  /// the user asked for.
   ///
   /// That set includes the scheduled focus sessions. They are armed through
   /// [syncFocusSchedules], and they were not armed *here* — so anything that called
@@ -1532,7 +1536,7 @@ class AppState extends ChangeNotifier {
   }
 
   /// The insights window. The user's own choice of Week / Month / 90 days —
-  /// every range is available to everyone in the free release.
+  /// every range is available to everyone.
   String get range => _range;
 
   void setRange(String r) {
@@ -1774,7 +1778,7 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  /// Adds a habit to the checklist (Pro-tier users get unlimited habits).
+  /// Adds a habit to the checklist. There is no habit limit.
   void addHabit(String name, String emoji, Color color) {
     if (name.trim().isEmpty) return;
     habits.add(Habit(name.trim(), emoji, color));
@@ -1866,9 +1870,9 @@ class AppState extends ChangeNotifier {
 
   /// Shows or hides [id] on Today. Returns whether anything changed.
   ///
-  /// There is no tracker ceiling in the free release, so showing and hiding are
-  /// always allowed, and the return value only reports whether the tracker
-  /// actually changed state.
+  /// There is no tracker ceiling, so showing and hiding are always allowed,
+  /// and the return value only reports whether the tracker actually changed
+  /// state.
   bool toggleHidden(String id) {
     final t = byId(id);
     t.hidden = !t.hidden;
@@ -1962,8 +1966,8 @@ class AppState extends ChangeNotifier {
   /// Re-asks the OS where Health Connect stands and stores the answer.
   ///
   /// Called on launch: the previous session's answer is not evidence about this one.
-  /// Safe to call when Health Connect is absent or the user is free tier — it reports
-  /// the platform's answer either way and grants nothing.
+  /// Safe to call when Health Connect is absent — it reports the platform's
+  /// answer either way and grants nothing.
   Future<HealthPermissionState> refreshHealthPermission() async {
     final svc = health;
     if (svc == null) {
@@ -1993,9 +1997,8 @@ class AppState extends ChangeNotifier {
 
   /// Usage Access pull: the Screen time tracker's auto-fill.
   ///
-  /// Free in every tier, deliberately. It reads the user's own device, it costs
-  /// nothing to serve, and the friction is already a scary system grant —
-  /// putting a paywall on top of "Usage access" would price the honest path.
+  /// Deliberately friction-light. It reads the user's own device, it costs
+  /// nothing to serve, and the friction is already a scary system grant.
   /// What it writes are ordinary tracker rows with `source: 'usage'`, so a
   /// value the user typed for that day always wins (the same precedence Health
   /// Connect rows obey), and "delete all data" removes them like any other row.
