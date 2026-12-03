@@ -128,14 +128,10 @@ jobs:
           python3 tools/test_api_audit.py
           python3 tools/static_audit.py
 
-      - name: billing server test suite (Node 20)
-        run: npm --prefix billing_server test
-
       # The free release compiles in only the hosted policy pages and the support
       # address. They arrive as secrets so that a fork's CI still builds (no secrets
       # -> the app falls back to the bundled in-app disclosures, and the warning
-      # below is what says so). The purchase-verification define the billing era
-      # needed here is gone with it — see MONETIZATION.md.
+      # below is what says so).
       - name: assert the release defines that change behaviour
         env:
           TRACK_TERMS_URL: ${{ secrets.TRACK_TERMS_URL }}

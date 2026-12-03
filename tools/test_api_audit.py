@@ -64,8 +64,7 @@ EXTERNAL_TYPES = {
     'WidgetTester', 'Finder', 'TestWidgetsFlutterBinding', 'DateTime', 'Duration',
     'List', 'Map', 'Set', 'String', 'Future', 'Stream', 'HttpServer', 'HttpClient',
     'HttpRequest', 'HttpResponse', 'Socket', 'Stopwatch', 'Random', 'TextEditingController',
-    'PurchaseDetails', 'ProductDetails', 'ProductDetailsResponse', 'PurchaseParam',
-    'List<PurchaseDetails>', 'Completer', 'Directory', 'File', 'Zone',
+    'Completer', 'Directory', 'File', 'Zone',
 }
 
 # `final x = Foo(...)`, `late x = Foo(...)`, and a bare `x = Foo(...)` (which is how
@@ -187,7 +186,7 @@ def scan(root):
             if not t:
                 continue
             if t in declarations or t in INHERITED or t in EXTERNAL_TYPES or t.startswith(
-                ('Entry', 'Track', 'App', 'Billing', 'Http', 'Demo', 'Default', 'Pro', 'Test', 'Source', 'Category', 'Habit', 'Insight', 'Series')
+                ('Entry', 'Track', 'App', 'Http', 'Demo', 'Default', 'Test', 'Source', 'Category', 'Habit', 'Insight', 'Series')
             ):
                 var_types[name] = t
         # 1b. `final x = await helper().member(...)` — resolve the helper's declared
@@ -231,7 +230,7 @@ def scan(root):
                 problems.append(f'{os.path.relpath(path, root)}:{line}: `{name}.{member}` — {t} declares no such member')
 
         # 4. Statics on the app's constant holders, from any test.
-        for holder in ['ProConfig', 'ProPlan', 'DefaultTrackers', 'TrackTheme', 'AppEnvironment',
+        for holder in ['DefaultTrackers', 'TrackTheme', 'AppEnvironment',
                        'ValueValidation', 'TrackDatabase', 'EntryRepository', 'Habit']:
             members = declarations.get(holder)
             if not members:
@@ -252,7 +251,6 @@ def scan(root):
         for ctor, known in {
             'TrendLine': {'values', 'colorA', 'colorB', 'height', 'key'},
             'MiniChart': {'values', 'color', 'height', 'barRadius', 'todayTint', 'key'},
-            'ProChip': {'compact', 'key'},
         }.items():
             for m in re.finditer(rf'\b{ctor}\(([^()]*)\)', text):
                 args = m.group(1)

@@ -135,9 +135,9 @@ const List<(String, String)> _privacySections = <(String, String)>[
         'are ever read, stored, or transmitted.',
   ),
   (
-    'No accounts, no analytics, no purchases',
-    'Track Pro is free and has no subscriptions, in-app purchases or advertisements. It sends nothing to a '
-        'server: there is no account, no purchase verification endpoint and no third-party analytics SDK. '
+    'No accounts, no analytics',
+    'Track Pro is free and has no advertisements. It sends nothing to a '
+        'server: there is no account and no third-party analytics SDK. '
         'The only network use is opening links you tap (store listing, policy pages).',
   ),
   (
@@ -152,8 +152,7 @@ const List<(String, String)> _termsSections = <(String, String)>[
     'Free application',
     'Track Pro is provided free of charge. Every feature — trackers, routines, insights, Focus Lock, '
         'widgets, exports and Health Connect sync — is available to every user, and the app contains no '
-        'subscriptions, in-app purchases or trials. If a future release ever adds paid features, its terms '
-        'will be updated before that release ships.',
+        'subscriptions, in-app purchases or trials.',
   ),
   (
     'Informational use, not medical advice',

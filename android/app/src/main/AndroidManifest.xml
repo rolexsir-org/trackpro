@@ -153,7 +153,7 @@
         <!-- Health Connect is a separate system app on Android 13 and below: without
              this query the plugin cannot tell "not installed" from "not granted". -->
         <package android:name="com.google.android.apps.healthdata" />
-        <!-- url_launcher: legal pages, manage-subscription link, support e-mail. -->
+        <!-- url_launcher: legal pages, support e-mail. -->
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />

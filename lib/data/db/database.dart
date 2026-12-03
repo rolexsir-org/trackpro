@@ -191,44 +191,6 @@ class Events extends Table {
   TextColumn get meta => text().nullable()();
 }
 
-/// Legacy record of Play purchases written by the removed billing feature
-/// (schemaVersion 4 keeps the table so existing installs migrate in place and
-/// lose nothing). The free release writes no rows here — see MONETIZATION.md.
-@DataClassName('PurchaseRow')
-class Purchases extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  TextColumn get productId => text()();
-
-  /// Play purchase token — the key the backend verifies against the Developer API.
-  TextColumn get purchaseToken => text()();
-
-  /// purchased | restored | pending | canceled | error | expired | refunded
-  TextColumn get status => text()();
-  DateTimeColumn get purchasedAt => dateTime()();
-  DateTimeColumn get expiresAt => dateTime().nullable()();
-  BoolColumn get autoRenew => boolean().withDefault(const Constant(false))();
-  BoolColumn get acknowledged => boolean().withDefault(const Constant(false))();
-  BoolColumn get serverVerified => boolean().withDefault(const Constant(false))();
-  BoolColumn get trial => boolean().withDefault(const Constant(false))();
-  TextColumn get raw => text().nullable()();
-
-  @override
-  List<Set<Column>> get uniqueKeys => [
-    {purchaseToken, productId},
-  ];
-}
-
-/// Monetisation funnel events (paywall views, plan picks, trial starts…).
-/// Local by design: it answers "what converts?" with a GROUP BY, and shipping it
-/// needs no new SDK and no new privacy disclosure.
-@DataClassName('TrackEventRow')
-class TrackEvents extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  TextColumn get name => text()();
-  DateTimeColumn get at => dateTime()();
-  TextColumn get meta => text().nullable()();
-}
-
 /// KV settings (theme, onboarding, habit checklists, sync cursors).
 @DataClassName('AppSettingRow')
 class AppSettings extends Table {
@@ -326,7 +288,7 @@ class FocusSessions extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-/// A reusable rule set: mode, duration, and the apps to restrict. Pro.
+/// A reusable rule set: mode, duration, and the apps to restrict.
 @DataClassName('FocusProfileRow')
 class FocusProfiles extends Table {
   TextColumn get id => text()();
@@ -342,7 +304,7 @@ class FocusProfiles extends Table {
 }
 
 /// A recurring reminder to start a focus session, at a wall-clock time on chosen
-/// weekdays. Pro.
+/// weekdays.
 ///
 /// This schedules a **notification with a "Start now" action**, not a silent
 /// session: beginning to restrict other apps while nobody is holding the phone is
@@ -376,8 +338,6 @@ class FocusSchedules extends Table {
     DailyEntries,
     Events,
     AppSettings,
-    Purchases,
-    TrackEvents,
     CommitmentRows,
     CommitmentEntries,
     CommitmentPauses,
@@ -394,7 +354,7 @@ class TrackDatabase extends _$TrackDatabase {
   static QueryExecutor _open() => driftDatabase(name: 'track');
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -403,15 +363,8 @@ class TrackDatabase extends _$TrackDatabase {
       await customStatement('PRAGMA foreign_keys = ON');
     },
     onUpgrade: (m, from, to) async {
-      // v1 → v2: monetisation. Additive only, so existing history survives —
-      // which matters more here than anywhere else in the app, because the
-      // user's accumulated data is the product.
-      if (from < 2) {
-        await m.createTable(purchases);
-        await m.createTable(trackEvents);
-      }
       // v2 → v3: Momentum. Three new tables, again purely additive: every
-      // tracker row, entry, event, purchase and setting from v2 is untouched
+      // tracker row, entry, event and setting from v2 is untouched
       // and unread by these statements. There is deliberately **no data
       // rewrite here** — converting an install's legacy habit checklist into
       // commitments is an explicit, idempotent, testable import
@@ -435,6 +388,17 @@ class TrackDatabase extends _$TrackDatabase {
         await m.createTable(focusProfiles);
         await m.createTable(focusSchedules);
       }
+      // v4 → v5: the removed billing feature's tables. `purchases` and
+      // `track_events` belonged to the paid build; the free release neither
+      // reads nor writes them, so an upgrading install drops them in place.
+      // Every row the app does use — history, routines, focus sessions,
+      // settings — is untouched, and fresh installs never create the tables
+      // at all. `IF EXISTS` keeps the step safe for installs that never had
+      // them (v1 predates both tables).
+      if (from < 5) {
+        await customStatement('DROP TABLE IF EXISTS purchases');
+        await customStatement('DROP TABLE IF EXISTS track_events');
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -446,7 +410,7 @@ class TrackDatabase extends _$TrackDatabase {
 /// DAO — every read the UI does goes through here, so charts come from SQL
 /// aggregates rather than from scanning Dart lists.
 /// ---------------------------------------------------------------------------
-@DriftAccessor(tables: [TrackerRows, DailyEntries, Events, AppSettings, Purchases, TrackEvents])
+@DriftAccessor(tables: [TrackerRows, DailyEntries, Events, AppSettings])
 class TrackDao extends DatabaseAccessor<TrackDatabase> with _$TrackDaoMixin {
   TrackDao(super.db);
 
@@ -696,12 +660,6 @@ class TrackDao extends DatabaseAccessor<TrackDatabase> with _$TrackDaoMixin {
       into(appSettings).insertOnConflictUpdate(AppSettingsCompanion.insert(key: key, value: value));
 
   // ------------------------------------------------- provenance & maintenance
-  // Note: the legacy `purchases` and `track_events` tables remain in the schema
-  // (schemaVersion 4) so an existing install upgrades in place with no migration
-  // and no data loss. The Dart-side purchase/funnel accessors were removed with
-  // the billing feature (see MONETIZATION.md); the tables are simply no longer
-  // written and keep whatever rows past versions stored.
-
   /// Rows per source, across both tables — the answer to "is any of this real?".
   /// Used by Settings → Diagnostics and by the release test that asserts a fresh
   /// production database contains no `demo` rows.
@@ -736,9 +694,8 @@ class TrackDao extends DatabaseAccessor<TrackDatabase> with _$TrackDaoMixin {
     return (daily.read<int>('n')) + (evs.read<int>('n'));
   }
 
-  /// Deletes only rows that came from a seeder. User data, health data and
-  /// purchase records are untouched — this is the "remove the sample data"
-  /// button, not a reset.
+  /// Deletes only rows that came from a seeder. User data and health data are
+  /// untouched — this is the "remove the sample data" button, not a reset.
   Future<int> deleteDemoRows() async {
     final before = await demoRowCount();
     await transaction(() async {

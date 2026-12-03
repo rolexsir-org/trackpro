@@ -11,10 +11,10 @@ Technical readiness ≠ account eligibility, policy approval or publication.
 > this checklist is the Play Console side only.
 
 ## Repository & CI (prerequisites)
-- [ ] **CI activated** — `.github/workflows/ci.yml` is on the remote and has run green (format, codegen freshness, analyze, test, Python gates, Node billing-server suite [archived code, kept green], release APK/AAB). It is staged in `ci/workflows/` but **not active** (moving it to `.github/workflows/` was rejected for lack of the `workflows` permission). See `ci/README.md`.
+- [ ] **CI activated** — `.github/workflows/ci.yml` is on the remote and has run green (format, codegen freshness, analyze, test, Python gates, release APK/AAB). It is staged in `ci/workflows/` but **not active** (moving it to `.github/workflows/` was rejected for lack of the `workflows` permission). See `ci/README.md`.
 - [ ] **Flutter gates have actually run** — `flutter analyze`, `flutter test`, `flutter build apk --release`, `flutter build appbundle --release`. None has ever run in this repository.
 - [ ] **Upload keystore exists** and `android/key.properties` is configured (git-ignored). Verify the AAB certificate is not "Android Debug".
-- [ ] **`release-defines.json` exists** with HTTPS `TRACK_TERMS_URL`, `TRACK_PRIVACY_URL` and `TRACK_SUPPORT_EMAIL` (no verification define — the free release has no billing backend; see `MONETIZATION.md`).
+- [ ] **`release-defines.json` exists** with HTTPS `TRACK_TERMS_URL`, `TRACK_PRIVACY_URL` and `TRACK_SUPPORT_EMAIL` (no verification define — the free release has no billing backend).
 - [ ] **Privacy policy and terms hosted** at public HTTPS URLs (the app falls back to a bundled sheet, but Play requires a URL).
 - [ ] **License file** — the repository has no `LICENSE`; add one before publishing the source.
 - [ ] **Wear claim resolved** — do not claim a Wear tile anywhere in the listing; the only Wear code is in `android_overlay/wear/` and is not in the build.
@@ -41,7 +41,7 @@ Technical readiness ≠ account eligibility, policy approval or publication.
 - [ ] **Account deletion requirement**: app has **no accounts** — answer "no account creation". Local data deletion exists in Settings → Data.
 
 ## Monetisation
-- [ ] **Declare "No in-app purchases"** — the app has no purchases of any kind (`MONETIZATION.md`). Verify with `grep -rn "in_app_purchase\|com.android.vending" android/app/src/main/AndroidManifest.xml pubspec.yaml` (expect no matches).
+- [ ] **Declare "No in-app purchases"** — the app has no purchases of any kind. Verify with `grep -rn "in_app_purchase\|com.android.vending" android/app/src/main/AndroidManifest.xml pubspec.yaml` (expect no matches).
 - [ ] No subscription products exist in Play Console for this app; if any were ever created under a prior draft, delete them.
 
 ## Store listing

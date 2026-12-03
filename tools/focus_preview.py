@@ -73,7 +73,9 @@ ENF = getter_switches(extension_body('FocusEnforcementText'))
 OUTCOME = getter_switches(extension_body('FocusOutcomeText'))
 
 CANCEL = {}
-_cancel_body = re.search(r'static String cancellationCopy\(FocusMode mode\) => switch \(mode\) \{(.*?)\n      \};',
+# The switch closes at the method's own indentation (`  };`); `dart format`'s
+# tall-style reflow moved it there from the old six-space indent.
+_cancel_body = re.search(r'static String cancellationCopy\(FocusMode mode\) => switch \(mode\) \{(.*?)\n  \};',
                          ENGINE_SRC, re.S)
 assert _cancel_body, 'cancellationCopy not found'
 CANCEL.update({
@@ -426,13 +428,6 @@ FRAMES = f'''
             <span class="spacer"></span><span class="chev">›</span></div>
           <p class="faint">Instagram, Reddit, YouTube</p>
         </div>
-        <div class="card pro">
-          <span>🎯</span>
-          <div><strong>Cover the whole list</strong>
-            <p class="faint">Pro covers every app you open when you are avoiding work — free sessions
-              cover 3.</p></div>
-          <span class="chip gold">PRO</span>
-        </div>
 
         <p class="label">WHAT IS THIS FOR?</p>
         <div class="field"><span style="color:#fff">{esc(SAMPLE['goal'])}</span></div>
@@ -455,8 +450,7 @@ FRAMES = f'''
           leave this session.</p>
 
         <div class="btn filled indigo wide">Start with {SAMPLE['covered']} apps covered</div>
-        <p class="fineprint">Track Pro never turns a permission on for you, and a permission never unlocks
-          anything paid.</p>
+        <p class="fineprint">Track Pro never turns a permission on for you.</p>
       </div>
     </div>
   </figure>
@@ -521,11 +515,10 @@ FRAMES = f'''
                      '12 Oct · 6 min of 25 min',
                      'You stopped it after 6 min. Recorded as cancelled, which costs you nothing.')}
 
-        <div class="card pro locked">
-          <span>📈</span>
-          <div><strong>16 older sessions kept, not hidden</strong>
-            <p class="faint">Your history is stored in full — free shows the last 7. Pro reads the whole
-              record and the patterns in it.</p></div>
+        <div class="card list">
+          <div class="row-head"><span>📈</span><strong>The whole record, kept in full</strong>
+            <span class="spacer"></span></div>
+          <p class="faint">Every finished session stays in history — none of them are held back.</p>
         </div>
 
         <p class="fineprint">Timing comes from the device's monotonic clock, not the wall clock, so
@@ -551,7 +544,7 @@ def main() -> int:
     --bg:#0A0A0C; --panel:#141419; --line:rgba(255,255,255,.08);
     --label:#fff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.34);
     --blue:#007AFF; --indigo:#5856D6; --purple:#AF52DE; --green:#34C759;
-    --orange:#FF9500; --red:#FF3B30; --gold:#FFC53D;
+    --orange:#FF9500; --red:#FF3B30;
     --font: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
   }}
   * {{ box-sizing:border-box; }}
@@ -653,8 +646,6 @@ def main() -> int:
   .chips {{ display:flex; flex-wrap:wrap; gap:8px; }}
   .chip {{ padding:9px 14px; border-radius:999px; background:rgba(120,120,128,.22);
       font-size:13.5px; font-weight:600; }}
-  .chip.gold {{ background:linear-gradient(135deg,#FFD873,#FFA51F); color:#7A5200;
-      font-size:10.5px; letter-spacing:.4px; align-self:center; }}
 
   .mode {{ border:1px solid transparent; border-radius:16px; padding:12px 14px; margin-bottom:8px;
       background:#1C1C1E; }}
@@ -669,11 +660,6 @@ def main() -> int:
   .list {{ padding:12px 14px; }}
   .list .row-head {{ display:flex; align-items:center; gap:8px; }}
   .list .faint {{ margin:3px 0 0 22px; }}
-  .pro {{ display:flex; gap:10px; align-items:flex-start; margin-top:8px;
-      border-color:rgba(255,197,61,.4); }}
-  .pro strong {{ font-size:14px; }}
-  .pro .faint {{ margin:4px 0 0; }}
-  .pro.locked {{ margin-top:14px; }}
   .field {{ background:rgba(120,120,128,.22); border-radius:11px; padding:11px 12px; font-size:15px; }}
 
   .disclose {{ font-size:12.5px; line-height:1.5; color:var(--label2); margin:14px 0 0; }}

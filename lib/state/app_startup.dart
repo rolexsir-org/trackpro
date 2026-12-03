@@ -40,9 +40,9 @@ enum StartupPhase {
 
 /// One non-fatal start-up problem, in the words a settings row can show.
 ///
-/// "Non-fatal" is the point: a reminder that could not be armed, a permission read that
-/// never answered and a billing store that is not installed are all real failures whose
-/// correct consequence is a missing feature — never a missing app.
+/// "Non-fatal" is the point: a reminder that could not be armed or a permission
+/// read that never answered are real failures whose correct consequence is a
+/// missing feature — never a missing app.
 @immutable
 class StartupIssue {
   const StartupIssue({required this.stage, required this.detail});

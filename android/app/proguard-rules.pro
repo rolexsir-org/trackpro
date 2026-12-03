@@ -28,9 +28,6 @@
 # --- JSON: the widget snapshot is parsed by key name --------------------------
 -keep class org.json.** { *; }
 
-# --- Play Billing: the library is reflective in places ------------------------
--keep class com.android.billingclient.** { *; }
-
 # --- Kotlin metadata / coroutines (GMS Data Layer, Wear) ----------------------
 -keepclassmembers class kotlin.Metadata { public <methods>; }
 -keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}

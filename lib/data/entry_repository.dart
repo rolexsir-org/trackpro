@@ -98,9 +98,8 @@ class EntryRepository {
 
   /// Writes the tracker catalogue if the database has no trackers yet.
   ///
-  /// Definitions only — `daily_entries` and `events` stay empty. The three
-  /// trackers the free tier covers ship enabled; the rest exist as addable
-  /// catalogue entries.
+  /// Definitions only — `daily_entries` and `events` stay empty. The core
+  /// trackers ship enabled; the rest exist as addable catalogue entries.
   Future<bool> ensureDefaultTrackers() async {
     if (await dao.trackerCount() > 0) return false;
     final all = DefaultTrackers.all();
@@ -458,7 +457,7 @@ class EntryRepository {
   Future<int> entryCount() => dao.entryCount();
 
   // ------------------------------------------------------------------ exports
-  /// Export is a query, not a reconstruction, and it is never gated behind Pro.
+  /// Export is a query, not a reconstruction, and it is never gated.
   ///
   /// `source` travels with every row so a user (or a support engineer) can tell
   /// their own entries apart from an import or a stray sample row.

@@ -168,7 +168,7 @@ def main():
     # The billing-era holders (ProConfig/ProPlan/PaywallTrigger) were deleted with the
     # 2026-11 free release; a holder that does not exist is skipped, so leaving their
     # names here would be harmless — but they are gone on purpose, and the audit
-    # should not look like they might come back. See MONETIZATION.md.
+    # should not look like they might come back.
     for holder in ['TrackTheme', 'DefaultTrackers',
                    'ValueValidation', 'TrackColors', 'MetricKind', 'Haptics', 'AppEnvironment',
                    'FocusEngine', 'FocusStats']:

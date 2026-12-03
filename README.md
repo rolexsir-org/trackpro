@@ -9,8 +9,7 @@ One app for everything you track daily — commitments (habits), water, mood,
 expenses, sleep, calories, steps, cycle, screen time, weight — plus Focus Lock
 sessions, a Glance home-screen widget and Health Connect sync (read-only: steps,
 sleep, weight). **Completely free**: every feature unlocked for everyone, no
-subscriptions and no purchases (`MONETIZATION.md`; the subscription-era
-verification service is kept archived in `billing_server/`).
+subscriptions and no purchases.
 
 - **Package:** `com.track.app` · **Dart package:** `track` · **Version:** see `pubspec.yaml` (`x.y.z+code`)
 - **Platforms:** Android (primary, in `android/`). There is no `linux/` target;
@@ -22,10 +21,9 @@ verification service is kept archived in `billing_server/`).
 | Path | What it is |
 |---|---|
 | `lib/` | All Dart code. Entry point `lib/main.dart`. |
-| `lib/data/db/database.dart` | Drift schema (v4). `database.g.dart` is **generated** — never edit by hand. |
+| `lib/data/db/database.dart` | Drift schema (v5). `database.g.dart` is **generated** — never edit by hand. |
 | `android/` | The one and only Android host (Gradle, manifest, Kotlin seams, widget, Focus Lock service). |
 | `test/` | Unit/widget tests (`flutter test`). |
-| `billing_server/` | Archived Node 20 Play Billing verification + RTDN service (zero runtime deps). Not deployed, not referenced by the app; kept green. |
 | `tools/` | Python text-audit gates that run without a Flutter SDK. |
 | `docs/` | Audits, release guide (`RELEASE.md`), Play checklist (`PLAY_CHECKLIST.md`). |
 

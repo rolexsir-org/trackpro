@@ -12,8 +12,7 @@ import 'package:track/config/app_environment.dart';
 /// values this run really has.
 ///
 /// Track Pro is a free release: there is no purchase-verification endpoint or billing flag in
-/// this contract any more. What remains is the policy-page rule and the guard wiring — see
-/// `MONETIZATION.md` for the archived billing infrastructure.
+/// this contract any more. What remains is the policy-page rule and the guard wiring.
 void main() {
   group('AppEnvironment', () {
     test('an unset dart-define reads as empty, never as a placeholder', () {

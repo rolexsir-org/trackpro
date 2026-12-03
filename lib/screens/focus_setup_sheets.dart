@@ -30,9 +30,8 @@ import 'log_sheets.dart';
 ///     user asked;
 ///   * the essential-app whitelist is stated, not implied.
 ///
-/// Nothing here can grant Pro, and nothing here can grant a permission. Permission
-/// buttons open the *system* screen; the app never toggles anything itself, and a
-/// granted permission never changes the tier.
+/// Nothing here can grant a permission. Permission
+/// buttons open the *system* screen; the app never toggles anything itself.
 Future<void> showFocusStartSheet(
   BuildContext context, {
   String? commitmentId,
@@ -292,7 +291,7 @@ class _StartBodyState extends State<_StartBody> {
         ),
         const SizedBox(height: 6),
         Text(
-          'Track Pro never turns a permission on for you, and a permission never unlocks anything paid.',
+          'Track Pro never turns a permission on for you.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 11.5, height: 1.4, fontWeight: FontWeight.w500, color: TrackTheme.label3(dark)),
         ),
@@ -722,7 +721,7 @@ class _PermissionRow extends StatelessWidget {
 /// Multi-select over the launchable apps the platform reports.
 ///
 /// Three things the picker refuses to do: list an app it cannot actually cover,
-/// let the free tier quietly drop the extra selections, or hide *why* an app is
+/// quietly drop extra selections, or hide *why* an app is
 /// unselectable. Protected entries (dialer, launcher, system UI, keyboards, Track Pro)
 /// appear greyed with their reason, because a missing entry looks like a bug and an
 /// unexplained one looks like a decision the user did not make.

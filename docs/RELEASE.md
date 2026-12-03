@@ -93,7 +93,7 @@ cp release-defines.example.json release-defines.json
 
 - All URLs must be HTTPS (`AppEnvironment.validate()` flags anything else).
 - There is no verification define: the app is a free release with no purchases
-  and no billing backend (`MONETIZATION.md`).
+  and no billing backend.
 
 ## 4. Build the release artifacts
 

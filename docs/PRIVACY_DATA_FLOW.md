@@ -43,12 +43,12 @@ There is **no account, no sign-in, no user id, and no user profile**.
   background read access.
 - **Since the 2026-11 free release, the app makes no developer-operated network
   call at all.** The billing-era purchase-token call to `/billing/verify` was
-  removed with the purchase flow (`MONETIZATION.md` §2); the archived service
-  stays in `billing_server/`, not deployed, referenced by no active code path.
+  removed with the purchase flow, and the verification service itself was
+  removed from the repository entirely.
 - **No analytics, ads, crash-reporting or attribution SDK is integrated.** Nothing
   in `pubspec.yaml` phones home. The billing-era `ProAnalytics` local funnel
-  table was removed from the app; the schema still carries the legacy
-  `track_events` table so an upgrade never rewrites a user's database.
+  table was removed from the app, and the v5 schema migration drops it — along
+  with the legacy `purchases` table — from any database that still carries them.
 
 ### Platform SDK telemetry — read this before answering the Data safety form
 
@@ -78,7 +78,7 @@ claiming the process is silent.
 | Data | Retention |
 |---|---|
 | Tracker entries | Until the user deletes them. There is no automatic expiry and no server copy. |
-| Legacy funnel/entitlement rows (billing-era builds) | Local SQLite, deleted with "Delete all data"; no longer written |
+| Legacy funnel/entitlement rows (billing-era builds) | The funnel and purchases tables are dropped by the v5 schema migration; legacy entitlement keys sit in `app_settings` until "Delete all data" |
 
 ### Focus Lock specifically
 

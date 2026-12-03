@@ -26,8 +26,8 @@ class TrackerCard extends StatelessWidget {
   final Tracker tracker;
   final List<double> values;
 
-  /// Drawn by the sparkline; defaults to `values`. Kept separate so the free
-  /// tier's 7-day history window never truncates a streak (streaks are free).
+  /// Drawn by the sparkline; defaults to `values`. Kept separate so the
+  /// card's 7-day chart window never truncates a streak.
   final List<double>? chartValues;
   final VoidCallback onTap;
   final VoidCallback onLog;
@@ -128,8 +128,8 @@ class TrackerCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // The chart shows "this week"; the streak and delta above
-                      // are computed over the full series, because the free
-                      // tier's 7-day window must never shorten a streak.
+                      // are computed over the full series, because the 7-day
+                      // chart window must never shorten a streak.
                       MiniChart(values: chartValues ?? values, color: tracker.accent),
                       const SizedBox(height: 6),
                       Text(

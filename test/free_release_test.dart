@@ -178,9 +178,9 @@ void coreSuite() {
   group('history — every day is readable', () {
     test('rows far beyond the old free window come back from the store', () async {
       final state = await open();
-      expect(state.setDayValue('water', dayKeyFromToday(3), 500), isTrue);
-      expect(state.setDayValue('water', dayKeyFromToday(10), 700), isTrue, reason: 'past the old 7-day lock');
-      expect(state.setDayValue('water', dayKeyFromToday(25), 900), isTrue, reason: 'past the old dashboard window');
+      expect(await state.setDayValue('water', dayKeyFromToday(3), 500), isTrue);
+      expect(await state.setDayValue('water', dayKeyFromToday(10), 700), isTrue, reason: 'past the old 7-day lock');
+      expect(await state.setDayValue('water', dayKeyFromToday(25), 900), isTrue, reason: 'past the old dashboard window');
 
       final rows = await state.recordedDays('water', limit: state.days);
       final byDay = {for (final r in rows) r.day: r.value};
@@ -204,8 +204,8 @@ void coreSuite() {
       final state = await open();
       // Log the minimum sample the engine asks for, on two trackers.
       for (var back = 1; back <= 16; back++) {
-        expect(state.setDayValue('sleep', dayKeyFromToday(back), 7.5), isTrue);
-        expect(state.setDayValue('mood', dayKeyFromToday(back), 4), isTrue);
+        expect(await state.setDayValue('sleep', dayKeyFromToday(back), 7.5), isTrue);
+        expect(await state.setDayValue('mood', dayKeyFromToday(back), 4), isTrue);
       }
       await state.refreshInsights();
       expect(state.hasEnoughForPatterns, isTrue);

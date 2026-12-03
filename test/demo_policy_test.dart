@@ -193,18 +193,18 @@ void main() {
       }
     });
 
-    test('the default catalogue is a usable free tier, not a teaser', () {
+    test('the default catalogue is complete from the first launch, not a teaser', () {
       final all = DefaultTrackers.all();
       expect(
         all.length,
         greaterThanOrEqualTo(6),
-        reason: 'a new user must have something real to track without paying',
+        reason: 'a new user must have something real to track immediately',
       );
       expect(all.map((t) => t.id), containsAll(['water', 'mood', 'expenses', 'sleep']));
       expect(
         all.map((t) => t.id),
         contains('habits'),
-        reason: 'the habit loop is the retention engine and must be free',
+        reason: 'the habit loop is the retention engine and ships to everyone',
       );
     });
 

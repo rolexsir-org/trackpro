@@ -10,10 +10,8 @@ import 'package:flutter/foundation.dart';
 ///
 /// Note what is **not** here any more: a demo-data switch. Synthetic history is
 /// no longer a build-time option at all — see `EntryRepository.bootstrap()`.
-/// Nor is a purchase-verification endpoint: Track Pro is a free release
-/// (see `MONETIZATION.md`), the billing code has been removed from the active
-/// app, and `billing_server/` is archived future infrastructure that no build
-/// connects to.
+/// There is no billing or purchase-verification configuration either: Track Pro
+/// is a free release with no billing code in the app.
 ///
 /// Build examples:
 /// ```bash

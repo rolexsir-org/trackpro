@@ -57,7 +57,6 @@ Do ONE of:
 - `flutter test`;
 - the Python gates (`release_gate.py`, `gate_probe.py`, and the five
   `tools/*_audit.py` scanners);
-- the Node billing suite (`npm --prefix billing_server test`);
 - `flutter build apk --debug`, `flutter build apk --release`,
   `flutter build appbundle --release`;
 - artifact checks: package name, version, target SDK, 64-bit ABIs, signing
@@ -76,16 +75,15 @@ formatting-only bot push does not re-run the 60-minute pipeline on itself.
   `--dart-define` to the release builds. Without them the build still succeeds
   and the app falls back to the bundled in-app disclosures, which is the honest
   fallback for a fork. There is no `TRACK_VERIFY_URL` any more: the app is a
-  free release with no purchases and no verification backend
-  (`MONETIZATION.md`).
+  free release with no purchases and no verification backend.
 - Release artifacts in CI are **debug-signed on purpose**. No keystore or
   password ever enters CI. The Play upload AAB is built locally with
   `android/key.properties` per `docs/RELEASE.md` §2.
 
 ## Status caveat
 
-No Flutter gate has ever run in this repository. The Python and Node gates pass
-(51 release-gate checks; 78 archived billing-server tests), but `flutter analyze`,
+No Flutter gate has ever run in this repository. The Python gates pass
+(51 release-gate checks), but `flutter analyze`,
 `flutter test`, `flutter build apk` and `flutter build appbundle` are
 **UNRUN**. The first CI run is the real test of the code; expect failures and
 fix them. See `docs/PUBLISHING_GAPS.md` for the full gap register.

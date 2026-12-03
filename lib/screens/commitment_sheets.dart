@@ -356,7 +356,6 @@ class _AmountFieldState extends State<_AmountField> {
 
 /// --------------------------------------------------------------- starter picker
 Future<void> showTemplatePicker(BuildContext context) async {
-  final state = context.read<AppState>();
   await showGlassSheet<void>(
     context,
     title: 'Start a routine',

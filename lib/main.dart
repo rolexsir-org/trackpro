@@ -58,10 +58,8 @@ Future<void> main() async {
   final screenTime = ScreenTimeService();
   final widgetBridge = WidgetBridge();
 
-  // Track Pro is a free release (see MONETIZATION.md): there is no billing
-  // service, no purchase verification and no funnel analytics to construct here.
-  // The archived billing implementation lives in `billing_server/` and no build
-  // connects to it.
+  // Track Pro is a free release: there is no billing service, no purchase
+  // verification and no funnel analytics to construct here.
 
   // Probe the native haptics channel off the critical path, so the very first
   // tap is instant instead of paying for the probe.
@@ -97,7 +95,7 @@ Future<void> main() async {
     state: state,
     // Order matters, and this used to be the other way round. Loading the state is
     // what re-arms reminders — `recoverFocus()`, `syncFocusSchedules()` and the
-    // tier/preference sync all call into `NotificationService`, and every one of its
+    // preference sync all call into `NotificationService`, and every one of its
     // methods returns early until `init()` has run. With `init()` last, a cold start
     // armed the three general reminders but left the user's *scheduled focus sessions*
     // unarmed until they happened to edit one: silently no reminder after every

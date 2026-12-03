@@ -4,21 +4,21 @@
 that has to be weakened to pass must be deleted instead, and deletions are
 recorded here rather than quietly dropped.
 
-The 2026-11 free release removed monetization from the active app
-(`MONETIZATION.md` §2 records what and why). The billing-era checks below were
-deleted for exactly that reason: their subject no longer exists, so keeping them
-would mean either dead checks or checks rewritten into contradictions. Each
-entry records what the check pinned and where its subject lives now, so the
-check can be restored from git history if the commercial model is ever
-revisited.
+The 2026-11 free release removed monetization from the active app entirely —
+no billing code, no billing server, no billing tables. The billing-era checks
+below were deleted for exactly that reason: their subject no longer exists, so
+keeping them would mean either dead checks or checks rewritten into
+contradictions. Each entry records what the check pinned and where its subject
+lives now, so the check can be restored from git history if the commercial
+model is ever revisited.
 
 ## Removed 2026-11-29 (free release)
 
 | Check | What it pinned | Why removed | Where the subject lives now |
 |---|---|---|---|
-| P-10 | `Entitlement.active` fail-closed: `if (!verified) return false;` and the pending rule in `pro_config.dart` | `Entitlement` and `pro_config.dart` are deleted; there is no entitlement to fail closed | `MONETIZATION.md` §1/§2; gate F-02 bans the symbols from returning |
+| P-10 | `Entitlement.active` fail-closed: `if (!verified) return false;` and the pending rule in `pro_config.dart` | `Entitlement` and `pro_config.dart` are deleted; there is no entitlement to fail closed | Gate F-02 bans the symbols from returning |
 | P-11 | Provisional entitlements marked `pending: true` (`Entitlement.provisional`) | Same — the provisional state no longer exists | Same as P-10 |
-| P-12 | `AppEnvironment.hasVerifyBackend` decides the verifier; `validate()` enforces it; CI wires `TRACK_VERIFY_URL`; a test calls `assertNotMisconfigured()` | The verification backend seam was removed from `AppEnvironment` (legal defines only now), from CI and from the example defines | `MONETIZATION.md` §2; gate F-06 bans `TRACK_VERIFY_URL`; F-07 keeps `validate()`/`assertNotMisconfigured()` wired for the defines that remain; `test/app_environment_test.dart` pins the remaining contract |
+| P-12 | `AppEnvironment.hasVerifyBackend` decides the verifier; `validate()` enforces it; CI wires `TRACK_VERIFY_URL`; a test calls `assertNotMisconfigured()` | The verification backend seam was removed from `AppEnvironment` (legal defines only now), from CI and from the example defines | Gate F-06 bans `TRACK_VERIFY_URL`; F-07 keeps `validate()`/`assertNotMisconfigured()` wired for the defines that remain; `test/app_environment_test.dart` pins the remaining contract |
 | P-13 | Acknowledgement ordered before verification (`_iap.completePurchase` then `_verify(productId:`) | There is no purchase flow to order | Restorable for a future purchase flow |
 | P-14 | Purchase tokens never logged (receipt logging ban in `billing_service.dart`) | The billing service is deleted; the rule "no purchase token reaches a log" transfers to any future purchase code | Restorable for a future purchase flow |
 | P-15 | Exactly one `PurchaseVerifier` declaration | The seam is deleted | Restorable for a future purchase flow |

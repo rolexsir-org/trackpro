@@ -614,7 +614,7 @@ void main() {
       await repo.endByHand(reflection: 'held');
 
       final payload = repo.exportPayload();
-      expect(payload['schema'], 'track.focus.v1');
+      expect(payload['format'], 'track.focus.v1');
       final sessions = payload['sessions'] as List<Object?>;
       expect(sessions, hasLength(1));
       final csv = repo.exportCsv();

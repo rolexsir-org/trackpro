@@ -325,11 +325,9 @@ def c_backup():
 # ======================================================================================
 # F-01 .. F-08 — the free release: every feature open, no purchase surface
 # ======================================================================================
-# The 2026-11 free release removed monetization from the active app. The billing
-# seam these checks used to police is gone; what must stay gone is policed here
-# instead. A regression that reintroduces a tier — even one that compiles — fires
-# one of these checks. The archived billing infrastructure lives in
-# `billing_server/` (kept deliberately) and no active code path reads it.
+# The 2026-11 free release removed monetization from the active app entirely:
+# no billing code, no billing server, no billing tables. A regression that
+# reintroduces a tier — even one that compiles — fires one of these checks.
 
 _BILLING_CODE_PATTERNS = [
     (r'\bin_app_purchase\b', 'a Play Billing import or dependency'),
@@ -366,7 +364,7 @@ _PURCHASE_COPY = [
 
 
 @check('F-01', 'the app declares no purchase SDK',
-       'Track Pro is a free release (MONETIZATION.md). A billing dependency in the manifest '
+       'Track Pro is a free release. A billing dependency in the manifest '
        'pulls Play Billing into every install and is the first step of a monetization '
        'regression; nothing in lib/ may import one either.')
 def c_no_billing_dependency():
@@ -452,9 +450,9 @@ def c_no_verify_endpoint():
         # `prose()`: a dart-define name only exists inside string literals, which `code()` blanks.
         if re.search(r'TRACK_VERIFY_URL|hasVerifyBackend|HttpPurchaseVerifier|LocalOnlyVerifier', prose(rel)):
             out.append(f'{rel}: a purchase-verification hook is referenced by active code')
-    ci = ROOT / '.github/workflows/ci.yml'
+    ci = ROOT / 'ci/workflows/ci.yml'
     if ci.exists() and 'TRACK_VERIFY_URL' in ci.read_text(encoding='utf-8'):
-        out.append('.github/workflows/ci.yml: the release build still wires a verification endpoint')
+        out.append('ci/workflows/ci.yml: the release build still wires a verification endpoint')
     defines = ROOT / 'release-defines.example.json'
     if defines.exists() and 'TRACK_VERIFY_URL' in defines.read_text(encoding='utf-8'):
         out.append('release-defines.example.json: documents a verification endpoint that no longer exists')
@@ -613,7 +611,7 @@ def c_proguard():
     if not rules.strip():
         return ['android/app/proguard-rules.pro: missing or empty while `isMinifyEnabled = true` '
                 'in android/app/build.gradle.kts']
-    for cls in ['TrackWidgetReceiver', 'FocusSessionService', 'flutterlocalnotifications', 'billingclient']:
+    for cls in ['TrackWidgetReceiver', 'FocusSessionService', 'flutterlocalnotifications']:
         if cls not in rules:
             out.append(f'android/app/proguard-rules.pro: no keep rule mentioning `{cls}` — R8 can '
                        'remove it and the build will not tell you')
@@ -647,8 +645,8 @@ def c_glance_deps():
     return out
 
 @check('P-23', 'AppState is provided once and read from the tree',
-       'A second `AppState()` in a screen is a second database and a second billing listener, '
-       'and a UI that never updates. The provider was moved above the app for this reason.')
+       'A second `AppState()` in a screen is a second database and a UI that never '
+       'updates. The provider was moved above the app for this reason.')
 def c_provider_once():
     out = require('lib/main.dart', 'ChangeNotifierProvider<AppState>.value',
                   'the single registration of the app state above the tree')
@@ -894,15 +892,15 @@ def c37():
 
 
 @check('P-38', 'a one-shot action cannot be fired twice',
-       'Play Billing dedupes nothing. Two taps on "Start trial" is two purchase attempts and at '
+       'Nothing dedupes a double tap. Two taps on a submit button is two writes and at '
        'least one user-visible error, and the second tap is free on a phone.')
 def c38():
     out = require('lib/widgets/glass.dart', 'class SubmitOnce extends StatefulWidget {',
                   'the button that disables itself while an action is in flight')
     users = [r for r in dart_rel('lib') if 'SubmitOnce(' in code(r)]
     if len(users) < 2:
-        out.append(f'lib/: SubmitOnce is used by {len(users)} file(s); the sheets that write to '
-                   'billing and to the database should be wrapped in it')
+        out.append(f'lib/: SubmitOnce is used by {len(users)} file(s); the sheets that write '
+                   'to the database should be wrapped in it')
     return out
 
 
@@ -934,7 +932,7 @@ def c40():
 
 
 @check('P-41', 'history reads its own rows, not the 60-day projection',
-       '`historyDays` used to return the cached 60-day series, so a Pro user who imported three '
+       '`historyDays` used to return the cached 60-day series, so a user who imported three '
        'years of data scrolled to the end of their own history and found nothing.')
 def c41():
     out = require('lib/state/app_state.dart', 'Future<List<RecordedDay>> recordedDays(',
@@ -948,10 +946,9 @@ def c41():
 
 
 @check('P-42', 'no top-level name is declared twice, in a file or across the import graph',
-       'A duplicate class in one file is the shape of the bug this repo shipped in the billing '
-       'seam: two `PurchaseVerifier` declarations, different signatures, both "used", neither '
-       'matching the other. The analyzer reports it; this catches it in a tree nobody has run the '
-       'analyzer on yet.')
+       'A duplicate class in one file is the shape of bug the analyzer only catches when '
+       'it runs: two declarations of one name, different signatures, both "used", neither '
+       'matching the other. This catches it in a tree nobody has run the analyzer on yet.')
 def c42():
     out = []
     # A top-level declaration starts at column 0 — anything indented is inside a class.
