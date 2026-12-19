@@ -888,6 +888,8 @@ class CommitmentDao extends DatabaseAccessor<TrackDatabase> with _$CommitmentDao
   Future<Map<String, int>> deleteAllUserData({bool keepDefinitions = false}) async {
     final removed = <String, int>{};
     await transaction(() async {
+      // Remove dependent records explicitly before the parent routine rows so
+      // the reported counts remain accurate even if cascade behavior changes.
       removed['routine_days'] = await delete(commitmentEntries).go();
       removed['routine_pauses'] = await delete(commitmentPauses).go();
       removed['routines'] = keepDefinitions ? 0 : await delete(commitmentRows).go();
@@ -1050,9 +1052,14 @@ class FocusDao extends DatabaseAccessor<TrackDatabase> with _$FocusDaoMixin {
   /// Removes the user's focus records. Definitions are kept unless
   /// `keepDefinitions` is false, matching `TrackDao.deleteAllUserData`.
   Future<Map<String, int>> deleteAllUserData({bool keepDefinitions = true}) async {
-    final sessions = await delete(focusSessions).go();
-    final schedules = await delete(focusSchedules).go();
-    final profiles = keepDefinitions ? 0 : await delete(focusProfiles).go();
+    var sessions = 0;
+    var schedules = 0;
+    var profiles = 0;
+    await transaction(() async {
+      sessions = await delete(focusSessions).go();
+      schedules = await delete(focusSchedules).go();
+      if (!keepDefinitions) profiles = await delete(focusProfiles).go();
+    });
     return {'focus_sessions': sessions, 'focus_schedules': schedules, 'focus_profiles': profiles};
   }
 

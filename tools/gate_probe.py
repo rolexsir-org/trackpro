@@ -35,9 +35,10 @@ GATE = os.path.join(APP, 'tools', 'release_gate.py')
 # nothing, and the probe run learned that the hard way.
 PROBES = [
     ('P-32', 'a projection read force-unwrapped', [
-        ('lib/screens/detail_screen.dart',
-         "final hist = state.historyOf(trackerId);",
-         "final hist = state.history['water']!;"),
+        ('lib/deen_app.dart',
+         '    final library = DeenLibraryState(preferences);',
+         '    final library = DeenLibraryState(preferences);\n'
+         '    final brokenProjection = library.bookmarks!;'),
     ]),
     ('P-33', 'a series read with no emptiness guard', [
         ('lib/widgets/tracker_card.dart',
@@ -106,13 +107,11 @@ PROBES = [
     # has to make the *named* defect real, in a file the check actually reads.
     # Where a rule spans two files, the probe edits both.
     # ---------------------------------------------------------------------------
-    # The anchor is the `runApp` line because that is where a seeder would have to sit to
-    # be reachable from start-up. It names the start-up sequence explicitly since the
-    # blank-screen fix made `TrackApp` take it — the defect the probe makes real is
-    # unchanged: anything awaited before `runApp` runs on every launch.
+    # DEEN's startup paints a bootstrap frame immediately; seed data is still
+    # forbidden anywhere in the production library.
     ('P-01', 'a demo seeder reachable from the start-up path', [
-        ('lib/main.dart', '  runApp(TrackApp(state: state, startup: startup));',
-         '  await seedDemoIfEmpty();\n  runApp(TrackApp(state: state, startup: startup));'),
+        ('lib/deen_app.dart', '  runApp(const DeenBootstrap());',
+         '  seedDemoIfEmpty();\n  runApp(const DeenBootstrap());'),
     ]),
     ('P-02', 'a test fixture imported by app code', [
         ('lib/data/entry_repository.dart', "import 'dart:convert';",
@@ -177,8 +176,8 @@ PROBES = [
         ('lib/state/app_state.dart', 'Future<int> syncHealth(', 'Future<int> syncHealthRenamed('),
     ]),
     ('P-18', 'a manifest component with no class behind it', [
-        ('re', 'android/app/src/main/kotlin/com/track/app/TrackWidget.kt',
-         r'\bclass TrackWidgetReceiver ', 'class WidgetReceiverRenamed '),
+        ('android/app/src/main/AndroidManifest.xml', '    <application\n',
+         '    <application\n        <service android:name=".MissingService" />\n'),
     ]),
     ('P-19', 'a channel name only one side knows', [
         ('re', 'lib/services/haptics.dart', r"MethodChannel\('track/haptics'\)", "MethodChannel('track/haptics.v2')"),
@@ -217,15 +216,16 @@ PROBES = [
          r'implementation\("androidx\.glance:glance-appwidget:1\.2\.0"\)',
          '// glance-appwidget arrives transitively from the Flutter plugin'),
     ]),
-    ('P-23', 'an AppState constructed outside the provider', [
-        ('re', 'lib/screens/today_screen.dart', r'context\.read<AppState>\(\)', 'AppState()'),
+    ('P-23', 'a second local learning-state object bypassing the provider', [
+        ('lib/deen_app.dart', '    final library = DeenLibraryState(preferences);',
+         '    final library = DeenLibraryState(preferences);\n'
+         '    final duplicateLibrary = DeenLibraryState(preferences);'),
     ]),
-    # The two awaits now live inside the `essential` closure the start-up gate runs, so
-    # the anchor carries that closure's indentation. Swapping them is still exactly the
-    # defect P-26 describes, and the gate still reads the resulting order.
-    ('P-26', 'reminders synced before the notifier is alive', [
-        ('lib/main.dart', '      await notifications.init();\n      await state.load();',
-         '      await state.load();\n      await notifications.init();'),
+    # In DEEN, preferences must load before the saved reading projection. Reordering
+    # this pair creates a real startup error before the first usable library screen.
+    ('P-26', 'the local reading state loaded before storage is ready', [
+        ('lib/deen_app.dart', '    final library = DeenLibraryState(preferences);\n    await library.load();',
+         '    await library.load();\n    final library = DeenLibraryState(preferences);'),
     ]),
     ('P-27', 'a day window computed from 24-hour blocks', [
         ('re', 'lib/data/db/database.dart', r'\[for \(var i = days - 1; i >= 0; i--\) dayKeyFromToday\(i\)\]',

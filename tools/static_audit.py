@@ -199,7 +199,7 @@ def main():
         'putIfAbsent', 'setState', 'getApplicationDocumentsDirectory', 'runZonedGuarded',
         'toIso8601String', 'parse', 'tryParse', 'fromJson', 'toJson', 'format', 'encode',
         'decode', 'now', 'of', 'maybeOf', 'iterable', 'schedule', 'cancel', 'resolve',
-        'super', 'catch', 'catchError', 'when', 'switch',
+        'super', 'catch', 'catchError', 'when', 'switch', 'launchUrl', 'mutation',
         # Drift's generated column builders are injected by the code generator and
         # have no textual declaration anywhere in lib/.
         'integer', 'text', 'boolean', 'dateTime', 'real', 'blob', 'intEnum', 'references',

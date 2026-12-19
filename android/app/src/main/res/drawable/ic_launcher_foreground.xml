@@ -1,28 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Track Pro launcher foreground: a progress ring at three-quarters with a
-     logged "dot" — the app's core visual (the tracker ring), in white on the
-     brand blue background. Safe zone: central 66dp of the 108dp canvas. -->
+<!-- Quiet open-book mark for DEEN; no tracker/progress symbolism. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Track (faint full circle) -->
     <path
-        android:pathData="M54,33 a21,21 0 1,1 -0.01,0"
-        android:strokeColor="#66FFFFFF"
-        android:strokeWidth="7"
-        android:strokeLineCap="round"
+        android:pathData="M54,37 L71,54 L54,71 L37,54 Z"
+        android:strokeColor="#44FFFFFF"
+        android:strokeWidth="1.5"
         android:fillColor="#00000000" />
-    <!-- Progress arc: from 12 o'clock, 270° sweep -->
     <path
-        android:pathData="M54,33 A21,21 0 1,1 33,54"
+        android:pathData="M54,46 C45,40 36,40 29,44 L29,68 C38,65 47,67 54,73 C61,67 70,65 79,68 L79,44 C72,40 63,40 54,46 Z"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="7"
+        android:strokeWidth="3"
         android:strokeLineCap="round"
+        android:strokeLineJoin="round"
         android:fillColor="#00000000" />
-    <!-- Center dot -->
     <path
-        android:pathData="M54,50.5 a3.5,3.5 0 1,1 -0.01,0"
-        android:fillColor="#FFFFFFFF" />
+        android:pathData="M54,47 L54,72"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round" />
 </vector>

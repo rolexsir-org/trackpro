@@ -455,14 +455,18 @@ class SettingsScreen extends StatelessWidget {
                       if (!confirmed) return;
                       final removed = await state.reset();
                       if (context.mounted) {
-                        // The counts are the ones SQLite just reported, not the ones the
-                        // dialog predicted — if the two ever disagree, the user sees the
-                        // real number.
-                        showTrackToast(
+                        // Show the exact rows SQLite/native cleanup reported, including
+                        // subordinate history and schedules rather than only parent rows.
+                        int count(String key) => removed[key] ?? 0;
+                        await showTrackDialog(
                           context,
-                          'Deleted ${removed['daily_entries'] ?? 0} daily rows, '
-                          '${removed['routines'] ?? 0} routine${(removed['routines'] ?? 0) == 1 ? '' : 's'} and '
-                          '${removed['focus_sessions'] ?? 0} focus sessions',
+                          title: 'Local data deleted',
+                          body: 'Removed:\n'
+                              '• ${count('daily_entries')} measurement rows\n'
+                              '• ${count('events')} source-history events\n'
+                              '• ${count('routines')} routines, ${count('routine_days')} routine days and ${count('routine_pauses')} pause records\n'
+                              '• ${count('focus_sessions')} focus sessions, ${count('focus_schedules')} schedules and ${count('focus_profiles')} saved profiles\n\n'
+                              'Active focus enforcement and scheduled focus reminders were stopped. Your tracker definitions and app settings were kept. Counts are stored rows removed, not unique measurements.',
                         );
                       }
                     },

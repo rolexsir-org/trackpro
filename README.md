@@ -1,82 +1,54 @@
-# Track Pro
+# DEEN
 
-> **Publishing status: NOT READY.** No Flutter artifact has ever been built,
-> CI has never run, no upload keystore exists, and the Play Console listing has
-> no assets. The console-side checklist is
-> [`docs/PLAY_CHECKLIST.md`](docs/PLAY_CHECKLIST.md).
+**A source-aware Islamic learning library for Muslims across Asia.** DEEN is a free, ad-free, account-free Flutter Android learning app focused on study paths, references and responsible source attribution—not prayer tracking, a Quran text mirror, or an AI authority.
 
-One app for everything you track daily — commitments (habits), water, mood,
-expenses, sleep, calories, steps, cycle, screen time, weight — plus Focus Lock
-sessions, a Glance home-screen widget and Health Connect sync (read-only: steps,
-sleep, weight). **Completely free**: every feature unlocked for everyone, no
-subscriptions and no purchases.
+## What is implemented
 
-- **Package:** `com.track.app` · **Dart package:** `track` · **Version:** see `pubspec.yaml` (`x.y.z+code`)
-- **Platforms:** Android (primary, in `android/`). There is no `linux/` target;
-  the app uses Android-only plugins (Health Connect, local notifications).
-- **Stack:** Flutter + provider · Drift (SQLite) · flutter_local_notifications · health
+- Five destinations: Home, Learn, Quran, Hadith and Library.
+- Ten original introductory learning modules with source references, searchable topics, visible review status, version labels, bookmarks and local reading progress.
+- Search across lesson text, categories and religious references, including Qur’an reference search such as `2:177`.
+- Quran includes six selected Arabic excerpts copied verbatim from the linked Tanzil Navigator verse pages under its published CC BY 3.0 terms, with the complete required notice bundled, visible attribution and direct source links. The exact text-type label is not asserted. The selection is not a complete Quran edition. No translation, tafsir or Hadith wording is reproduced because rights for those editions have not been cleared.
+- Dark reading theme, responsive layouts, and an English-first interface. Noto Naskh Arabic is bundled for the six excerpt panels only; device-level Arabic shaping/rendering has not been validated.
+- Bookmarks, progress and theme preference stored on-device using shared preferences. No account, analytics, ad SDK, tracking, location, health access or developer-operated network service is used by the DEEN entry point.
+- Clear source/review limitations in the UI. The current lesson records are **not scholar-reviewed** and do not issue fatwas.
 
-## Project layout
+## Important launch boundary
 
-| Path | What it is |
-|---|---|
-| `lib/` | All Dart code. Entry point `lib/main.dart`. |
-| `lib/data/db/database.dart` | Drift schema (v5). `database.g.dart` is **generated** — never edit by hand. |
-| `android/` | The one and only Android host (Gradle, manifest, Kotlin seams, widget, Focus Lock service). |
-| `test/` | Unit/widget tests (`flutter test`). |
-| `tools/` | Python text-audit gates that run without a Flutter SDK. |
-| `docs/` | Audits, release guide (`RELEASE.md`), Play checklist (`PLAY_CHECKLIST.md`). |
+This is a working, offline-first mobile MVP—not a deployed global platform. Only the English interface is available. Urdu, Arabic, Bengali, Hindi, Indonesian and Malay are planned, not shipped translations. Machine-translated religious content is not used.
 
-## Prerequisites
+The repository has no hosted CMS, qualified scholar partnership, or public multi-reviewer workflow. The local catalogue includes ten introductory modules, not fifty scholar-approved articles. Each carries version `0.1.0` and `Scholar review pending`; that is an honest warning, not an approval badge. A production content operation still needs the rights and review controls described in [`docs/CONTENT_WORKFLOW.md`](docs/CONTENT_WORKFLOW.md). Research limitations and consulted sources are in [`docs/RESEARCH.md`](docs/RESEARCH.md).
 
-- Flutter **stable** ≥ 3.47 / Dart ≥ 3.13 (see `pubspec.yaml` and `pubspec.lock` → `sdks:`), on your `PATH`
-- Android SDK (API 36) + JDK 17 (`flutter doctor -v` must be clean for Android)
-- VS Code with the Dart & Flutter extensions (Android Studio is *not* required as an editor)
+## Run locally
 
-## Setup (VS Code)
+Prerequisites: Flutter stable / Dart matching `pubspec.yaml`, Android SDK, and JDK 17. The existing Android application ID remains `com.track.app` to avoid silently changing the installed app identity.
 
 ```bash
-git clone https://github.com/rolexsir-org/trackpro.git
-cd trackpro
-code .                 # open at the repository root — this IS the Flutter project root
 flutter pub get
-dart run build_runner build --delete-conflicting-outputs   # regenerate Drift code
+flutter run
 ```
 
-## Quality gates (run before every push)
+For an Android release build:
 
 ```bash
-flutter pub get
-dart run build_runner build --delete-conflicting-outputs
-git diff --exit-code -- lib/data/db/database.g.dart   # generated code must be committed fresh
-git ls-files '*.dart' ':!:*.g.dart' | xargs dart format --output=none --set-exit-if-changed
+flutter build appbundle --release
+```
+
+Signing and Play Console preparation still require operator setup; see [`docs/RELEASE.md`](docs/RELEASE.md) and [`docs/PLAY_CHECKLIST.md`](docs/PLAY_CHECKLIST.md). Those legacy documents contain prior Track Pro details and must be reconciled before a DEEN store submission; do not use old listing copy, permissions, or privacy declarations.
+
+## Test
+
+```bash
+dart format lib/deen_app.dart lib/deen lib/main.dart test/deen_test.dart
 flutter analyze
 flutter test
 ```
 
-CI is staged in `ci/workflows/` but **not active**: the automation token used
-for this branch lacks the `workflows` permission, so moving the files to
-`.github/workflows/` was rejected (see `ci/README.md`). Activate it with a
-`workflows`-permission token or the GitHub web UI, or run
-`bash tools/run_gates.sh --build` locally. Once active, CI runs the same gates
-plus `flutter build apk --release` and `flutter build appbundle --release`.
+## Repository architecture
 
-## Run & debug
+- `lib/deen/content.dart` — typed lesson/source records, review states and reference-aware local search.
+- `lib/deen/library_state.dart` — local-only bookmarks, completion and theme persistence.
+- `lib/deen_app.dart` — DEEN shell, reading surfaces, source links and accessible responsive UI.
+- `docs/RESEARCH.md` — audience, platform, source and licensing desk research.
+- `docs/CONTENT_WORKFLOW.md` — publication gate requirements and current CMS boundary.
 
-```bash
-flutter run            # device/emulator; debug build
-```
-
-No `--dart-define` is needed for development, and none is needed for a release
-either: the only optional defines are the hosted legal pages and support address
-(see `lib/config/app_environment.dart`). There is no purchase verification
-define — the app is a free release.
-
-## Release
-
-The complete, safe release procedure — keystore creation and protection,
-`android/key.properties`, required `--dart-define`s, artifact locations,
-verification, and troubleshooting — is in **[docs/RELEASE.md](docs/RELEASE.md)**.
-The Google Play submission checklist is in **[docs/PLAY_CHECKLIST.md](docs/PLAY_CHECKLIST.md)**.
-
-Never commit keystores, passwords or `key.properties` (they are git-ignored).
+The old tracker code and tests remain in the checkout to preserve existing work. They are not mounted or initialized by DEEN's entry point. Android launcher label and active manifest have been changed to DEEN and no longer request the previous tracker’s app permissions/components.

@@ -332,6 +332,10 @@ void main() {
         'INSERT INTO "daily_entries" ("tracker_id","day","updated_at","value","source") '
         "VALUES ('water',20260310,1773000000,1500,'manual')",
       );
+      await executor.runCustom(
+        'INSERT INTO "events" ("tracker_id","ts","day","value","source","meta") '
+        "VALUES ('water',1773000000,20260310,1500,'manual','migration-preserve')",
+      );
       await executor.runCustom('''INSERT INTO "app_settings" ("key","value") VALUES ('dark','1')''');
       await executor.runCustom('PRAGMA user_version = 2');
       return TrackDatabase.forTesting(executor);
@@ -343,8 +347,13 @@ void main() {
 
       // Touching the database is what triggers `onUpgrade` (2 → 3).
       final water = await old.trackDao.series('water', days: 3);
-      expect(water.last, 1500, reason: 'the user\'s existing entry is still there');
+      expect(water.last, 1500, reason: 'the user\'s existing rollup entry is still there');
       expect(await old.trackDao.getSetting('dark'), '1', reason: 'settings survive');
+      final preservedEvent = await old.customSelect(
+        'SELECT "meta" FROM "events" WHERE "tracker_id" = \'water\'',
+        readsFrom: const {},
+      ).getSingle();
+      expect(preservedEvent.read<String>('meta'), 'migration-preserve', reason: 'the append-only source event survives every additive upgrade');
 
       // And the new tables are usable immediately.
       final repoV3 = CommitmentRepository(old, now: () => fixedNow);
