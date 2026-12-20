@@ -648,6 +648,21 @@ def c_glance_deps():
        'A second `AppState()` in a screen is a second database and a UI that never '
        'updates. The provider was moved above the app for this reason.')
 def c_provider_once():
+    if 'deen.runDeenApp()' in code('lib/main.dart'):
+        out = require('lib/deen_app.dart',
+                      'ChangeNotifierProvider.value(value: snapshot.data!, child: const DeenApp())',
+                      'the single DEEN learning-state registration above the app tree')
+        out += require('lib/deen_app.dart', 'context.watch<DeenLibraryState>()',
+                       'the interface reading the same provided local learning state')
+        constructors = []
+        for rel in dart_rel('lib'):
+            if rel == 'lib/deen/library_state.dart':
+                continue  # the constructor declaration itself is not a second instance
+            constructors.extend([rel] * len(re.findall(r'\bDeenLibraryState\s*\(', code(rel))))
+        if constructors != ['lib/deen_app.dart']:
+            out.append('lib/: expected one device-local DeenLibraryState construction in the bootstrap, '
+                       f'found {len(constructors)} in {constructors}')
+        return out
     out = require('lib/main.dart', 'ChangeNotifierProvider<AppState>.value',
                   'the single registration of the app state above the tree')
     for rel in dart_rel('lib'):
@@ -682,6 +697,24 @@ def c_listener_symmetry():
        'evidence is tomorrow morning. Same for a focus schedule, which needs the local-timezone '
        'database before AlarmManager will accept a zoned schedule at all.')
 def c_init_order():
+    if 'deen.runDeenApp()' in code('lib/main.dart'):
+        rel = 'lib/deen_app.dart'
+        body = code(rel)
+        required = [
+            ('runApp(const DeenBootstrap())', 'the first frame must render before local storage opens'),
+            ('FutureBuilder<DeenLibraryState>', 'startup must show loading and recoverable error states'),
+        ]
+        out = [f'{rel}: missing {token} — {reason}' for token, reason in required if token not in body]
+        start = body.find('Future<DeenLibraryState> _load() async')
+        end = body.find('void _retry()', start)
+        loader = body[start:end] if start >= 0 and end > start else ''
+        order = [loader.find('await SharedPreferences.getInstance()'),
+                 loader.find('final library = DeenLibraryState(preferences)'),
+                 loader.find('await library.load()'), loader.find('return library;')]
+        if not loader or min(order) < 0 or order != sorted(order):
+            out.append(f'{rel}: startup must open preferences, construct state, load it, and only then return it; found {order}')
+        return out
+
     rel = 'lib/main.dart'
     body = code(rel)
     i, j = body.find('notifications.init()'), body.find('await state.load()')
@@ -816,6 +849,14 @@ def c_reminder_route():
        'The series projections are Maps keyed by tracker id. `!` on an id the projection does not '
        'carry throws while the frame is building, which is a white screen rather than a caught error.')
 def c32():
+    if 'deen.runDeenApp()' in code('lib/main.dart'):
+        rel = 'lib/deen/library_state.dart'
+        pattern = r'\b(?:library|libraryState)\.(?:bookmarks|completed)\s*!'
+        where = [(r, 'force-unwrap of a DEEN learning-state projection')
+                 for r in dart_rel('lib/deen') + ['lib/deen_app.dart']
+                 if re.search(pattern, code(r))]
+        return ban(pattern, where,
+                   'bookmark and completion projections are non-nullable sets; a forced cast masks an API regression')
     out = require('lib/screens/detail_screen.dart', 'final hist = state.historyOf(trackerId);',
                   'the guarded history read in the detail screen')
     where = [(r, 'force-unwrap of a state projection')

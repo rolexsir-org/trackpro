@@ -2107,6 +2107,17 @@ class AppState extends ChangeNotifier {
   /// Android can revoke).
   Future<Map<String, int>> reset() async {
     final removed = <String, int>{};
+    final focus = focusRepo;
+    final schedulesToCancel = List<FocusSchedule>.of(focus?.schedules ?? const <FocusSchedule>[]);
+
+    // A database wipe alone could leave a native blocker or its OS alarms running
+    // (including an orphaned service after a crash). Stop enforcement and cancel
+    // every persisted focus reminder before removing the rows that hold their IDs.
+    if (focus != null) await focus.enforcer.stopSession();
+    for (final schedule in schedulesToCancel) {
+      await notifications?.cancelFocusSchedule(schedule.notificationId);
+    }
+
     removed.addAll(await repo.deleteAllUserData());
     // Routines are the user's content, not shipped configuration: a wipe that left
     // them, their day records and their pauses behind would understate what the
@@ -2126,6 +2137,7 @@ class AppState extends ChangeNotifier {
     await repo.dao.setSetting('added', jsonEncode(added));
     await _refreshAggregates();
     _refreshMomentum();
+    if (focusHoldsReminders) await _releaseHeldReminders();
     Haptics.warning();
     notifyListeners();
     return removed;

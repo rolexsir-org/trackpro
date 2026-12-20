@@ -5,7 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:track/data/commitment_repository.dart';
 import 'package:track/data/db/database.dart';
 import 'package:track/data/entry_repository.dart';
+import 'package:track/data/focus_repository.dart';
+import 'package:track/models/focus_models.dart';
 import 'package:track/models/models.dart';
+import 'package:track/services/focus_platform.dart';
+import 'package:track/services/notification_service.dart';
 import 'package:track/state/app_state.dart';
 
 /// The read layer, tested through the real `AppState` over a real in-memory
@@ -159,6 +163,32 @@ void main() {
       expect(state.momentum, isEmpty, reason: 'the projection is not left drawing deleted routines');
     });
 
+    test('reset stops native enforcement and cancels OS focus alarms before dropping their IDs', () async {
+      final enforcer = _RecordingFocusEnforcer();
+      final focus = FocusRepository(db: db, now: () => fixedNow, enforcer: enforcer);
+      await focus.hydrate();
+      await focus.start(mode: FocusMode.standard, minutes: 25, requestedPackages: const []);
+      await focus.saveProfile(name: 'Saved focus rule', mode: FocusMode.standard, minutes: 25);
+      final schedule = await focus.saveSchedule(mode: FocusMode.standard, minutes: 25, hour: 9, minute: 30);
+      final notificationService = _RecordingNotificationService();
+      final stateWithFocus = AppState(
+        repo: repo,
+        commitmentRepo: commitments,
+        focusRepo: focus,
+        notifications: notificationService,
+      );
+
+      final removed = await stateWithFocus.reset();
+
+      expect(enforcer.stopCalls, 1);
+      expect(notificationService.cancelledScheduleIds, [schedule.notificationId]);
+      expect(removed['focus_sessions'], 1);
+      expect(removed['focus_schedules'], 1);
+      expect(removed['focus_profiles'], 1);
+      expect(focus.liveSession, isNull);
+      expect(focus.schedules, isEmpty);
+    });
+
     test('what survives is the shipped catalogue and the user\'s own settings', () async {
       await state.completeOnboarding();
       state.log('water', 750);
@@ -169,4 +199,22 @@ void main() {
       expect(await repo.dao.getSetting('added'), isNotNull);
     });
   });
+}
+
+class _RecordingFocusEnforcer extends NoFocusEnforcer {
+  int stopCalls = 0;
+
+  @override
+  Future<void> stopSession() async {
+    stopCalls++;
+  }
+}
+
+class _RecordingNotificationService extends NotificationService {
+  final cancelledScheduleIds = <int>[];
+
+  @override
+  Future<void> cancelFocusSchedule(int id) async {
+    cancelledScheduleIds.add(id);
+  }
 }

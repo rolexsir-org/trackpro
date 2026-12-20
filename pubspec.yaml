@@ -1,5 +1,5 @@
 name: track
-description: "Track Pro — one app for everything you track daily (water, mood, expenses, sleep, habits, calories, steps, cycle, screen time, weight)."
+description: "DEEN — a source-aware Islamic learning library for Muslims across Asia."
 publish_to: 'none'
 version: 1.0.0+12
 
@@ -74,6 +74,10 @@ flutter:
           weight: 600
         - asset: assets/fonts/Inter-Bold.ttf
           weight: 700
+    - family: NotoNaskhArabic
+      fonts:
+        - asset: "assets/fonts/NotoNaskhArabic[wght].ttf"
+          weight: 400
     # - family: SFProDisplay
     #   fonts:
     #     - asset: assets/fonts/SFProDisplay-Regular.otf
@@ -86,3 +90,5 @@ flutter:
 
   assets:
     - assets/fonts/Inter-LICENSE.txt
+    - assets/fonts/NotoNaskhArabic-OFL.txt
+    - assets/quran/TANZIL-NOTICE.txt
